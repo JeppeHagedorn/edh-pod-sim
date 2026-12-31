@@ -34,6 +34,9 @@ SCRIPTS = {
     "Test Arbiter": "ManaCost:2 W U\nTypes:Creature Human\nPT:2/3\nS:Mode$ ReduceCost | ValidCard$ Card.White | Type$ Spell | Activator$ You | Amount$ 1\nS:Mode$ ReduceCost | ValidCard$ Card.Blue | Type$ Spell | Activator$ You | Amount$ 1\nOracle:White spells you cast cost {1} less to cast.\\nBlue spells you cast cost {1} less to cast.",
     "Test Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:3\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip {3}",
     "Test Dies": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 1\nOracle:When this creature dies, draw a card.",
+    "Test Bender": "ManaCost:1 U\nTypes:Creature Human\nPT:2/2\nA:AB$ Draw | Cost$ Waterbend<3> T | NumCards$ 1\nOracle:Waterbend {3}, {T}: Draw a card.",
+    "Test Bent Always": "ManaCost:U U\nTypes:Sorcery\nS:Mode$ RaiseCost | ValidCard$ Card.Self | Activator$ You | Type$ Spell | Cost$ Waterbend<5> | EffectZone$ All\nA:SP$ Draw | NumCards$ 2\nOracle:As an additional cost to cast this spell, waterbend {5}.\\nDraw two cards.",
+    "Test Bent Perhaps": "ManaCost:U U\nTypes:Sorcery\nS:Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell | Cost$ Waterbend<4>\nA:SP$ Draw | NumCards$ X\nSVar:X:Count$OptionalGenericCostPaid.3.1\nOracle:As an additional cost to cast this spell, you may waterbend {4}.\\nDraw a card. If this spell's additional cost was paid, draw three cards instead.",
     "Test Kicker": "ManaCost:1 U\nTypes:Sorcery\nK:Kicker:2\nA:SP$ Draw | NumCards$ 1 | SubAbility$ S\nSVar:S:DB$ GainLife | LifeAmount$ 4 | Condition$ Kicked\nOracle:Kicker {2}\\nDraw a card. If this spell was kicked, you gain 4 life.",
     # cards played from the library and the graveyard
     "Test Trail": "ManaCost:3\nTypes:Artifact\nS:Mode$ Continuous | Affected$ Land.YouOwn | MayPlay$ True | AffectedZone$ Graveyard\nOracle:You may play lands from your graveyard.",
@@ -293,6 +296,11 @@ class Convert(unittest.TestCase):
     def test_an_emblem(self):
         self.assertEqual(self.entry("Test Walker")["act"][0]["do"], [{"do": "emblem", "name": "Emblem of Test Walker"}])
         self.assertEqual(self.forge.new["Emblem of Test Walker"]["stat"], [{"f": "creature you", "p": 2, "t": 2, "kw": "flying"}])
+    def test_waterbending_as_a_price(self):
+        self.assertEqual(self.entry("Test Bender")["act"], [{"tap": True, "cost": "{3}", "bends": True, "do": [{"do": "draw"}]}])
+        self.assertEqual({k: v for k, v in self.entry("Test Bent Always").items() if k != "value"}, {"bends": True, "bends_n": 5, "spell": [{"do": "draw", "n": 2}]})
+        e = self.entry("Test Bent Perhaps")
+        self.assertEqual((e["kicker"], e["bends"], "bends_n" in e), ("{4}", True, False))
     def test_a_gift(self): self.assertEqual(self.entry("Test Gift"), {"kicker": "{0}", "spell": [{"do": "if", "c": "x >= 1", "then": [{"do": "give", "fx": [{"do": "draw", "who": "that_player"}]}]}, {"do": "life", "n": 4}]})
     def test_what_it_is_worth(self):
         self.assertGreater(self.entry("Test Growth").get("value", 0) + 1, 0)

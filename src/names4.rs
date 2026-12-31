@@ -183,7 +183,7 @@ impl Game {
     pub(super) fn pool_after(&self, p: usize, was: [i32; 6], mut now: [i32; 6]) -> [i32; 6] {
         if !self.any.named { return now }
         let (mut keep, mut red) = (0u8, false);
-        for m in self.bf.iter().filter(|m| m.ctrl == p as u8 && !m.blank) { let r = &self.def(m.card).r; if !r.pool_stays.is_empty() { keep |= mask_of(&r.pool_stays) } red |= r.pool_reddens }
+        for m in self.bf.iter().filter(|m| m.ctrl == p as u8 && !m.blank) { let r = &self.def(m.card).r; if !r.pool_stays.is_empty() { keep |= mask_of(&r.pool_stays) } red |= r.pool_reddens; if r.pool_darkens { let all: i32 = was.iter().sum(); let mut k = [0; 6]; k[2] = all; return k } }
         if red { let all: i32 = was.iter().sum(); let mut k = [0; 6]; k[3] = all; return k }
         for k in 0..5 { if keep >> k & 1 == 1 { now[k] = was[k] } }
         now
@@ -192,15 +192,16 @@ impl Game {
     pub(super) fn bank(&mut self, p: u8) {
         if !self.any.named { return }
         let mut keep = 0u8;
-        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) { let r = &self.def(m.card).r; if !r.pool_stays.is_empty() { keep |= mask_of(&r.pool_stays) } if r.pool_reddens { keep |= 63 } }
-        let keep = keep & if self.has(p, |r| r.pool_reddens) { 63 } else { 31 };
+        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) { let r = &self.def(m.card).r; if !r.pool_stays.is_empty() { keep |= mask_of(&r.pool_stays) } if r.pool_reddens || r.pool_darkens { keep |= 63 } }
+        let dark = self.has(p, |r| r.pool_darkens);
+        let keep = keep & if dark || self.has(p, |r| r.pool_reddens) { 63 } else { 31 };
         if keep == 0 { return }
         let red = self.has(p, |r| r.pool_reddens);
         let of: Vec<(usize, u8, i32)> = self.sources(p, None, 0).iter().filter(|s| s.mask & keep != 0 && !s.sac && s.filter.is_none() && self.bf[s.i].types & LAND != 0).map(|s| (s.i, s.mask, s.n)).collect();
         if of.is_empty() { return }
         for (i, mask, n) in of {
             self.bf[i].tapped = true;
-            let k = if red { 3 } else { (mask & keep).trailing_zeros() as usize };
+            let k = if dark { 2 } else if red { 3 } else { (mask & keep).trailing_zeros() as usize };
             self.pl[p as usize].pool[k] += n;
             self.prick(p, i);
         }
@@ -252,7 +253,7 @@ impl Game {
 
     fn living(&self) -> Vec<u8> { self.by_turn((0..self.pl.len() as u8).filter(|&p| self.pl[p as usize].alive).collect()) }
     /// The players in turn order, me first.
-    fn round_from(&self, me: u8) -> Vec<u8> { let n = self.pl.len() as u8; (0..n).map(|k| (me + k) % n).filter(|&p| self.pl[p as usize].alive).collect() }
+    pub(super) fn round_from(&self, me: u8) -> Vec<u8> { let n = self.pl.len() as u8; (0..n).map(|k| (me + k) % n).filter(|&p| self.pl[p as usize].alive).collect() }
     pub(super) fn list_names(&self, of: &[CardId]) -> String { of.iter().map(|&k| self.def(k).name.as_str()).collect::<Vec<_>>().join(", ") }
 
     pub(super) fn apply_names4(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -353,18 +354,19 @@ impl Game {
                 let (all, none) = (picks.iter().all(|x| x.1), picks.iter().all(|x| !x.1));
                 for (q, s) in picks { let n = if none { 4 } else if all { 8 } else if s { 0 } else { 12 }; if n > 0 { self.dmg_player(q, n, &c.src, false) } }
             }
-            Fx::JoinForces => {
+            Fx::JoinForces { fx } => {
                 let mut sum = 0;
                 for q in self.round_from(me) {
                     let most = self.mana_available(q).min(60);
                     let all: Vec<i32> = (0..=most).collect();
                     // (the others get as many cards as who pays: only the caster does)
-                    let k = self.choose_number(q, "Pay how much? (Each player draws that many cards.)", about, &all, |g| if q == me { (most.min(g.pl[m].library.len() as i32 - 5)).max(0) as usize } else { 0 });
+                    let k = self.choose_number(q, if fx.is_empty() { "Pay how much? (Each player draws that many cards.)" } else { "Pay how much? (What each player gets is the sum.)" }, about, &all, |g| if q == me { (most.min(if fx.is_empty() { g.pl[m].library.len() as i32 - 5 } else { 6 })).max(0) as usize } else { 0 });
                     let n = all[k];
                     let cost = Cost { g: n as u8, ..Cost::default() };
                     if n > 0 { if !self.can_pay(q, &cost, None, 0) { continue } self.pay(q, &cost, None, 0); sum += n }
                     if n > 0 { say!(self, "    {} pays {n}", self.name(q)) }
                 }
+                if !fx.is_empty() { for q in self.round_from(me) { let mut k = Ctx { x: sum, ..self.ctx(q, c.src) }; self.run(fx, &mut k); if self.over { return } } return }
                 for q in self.living() { self.draw(q, sum) }
             }
             Fx::OneOfEach { n } => {

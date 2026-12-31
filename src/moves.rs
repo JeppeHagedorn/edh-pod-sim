@@ -139,7 +139,8 @@ impl Game {
         match m.to {
             Goal::Battlefield => {
                 self.place = match z { GRAVE => Some(Place::Graveyard), LIBRARY | SEEN => Some(Place::Library), EXILE | KEPT => Some(Place::Exile), _ => None };
-                let id = self.enter(card, q, if m.theirs { q } else { me }, 0, m.tapped || m.attacking, m.haste, m.attacking.then_some(c.that));
+                let whom = if m.attacking { Some(self.whom_to_join(me, c.that)) } else { None };
+                let id = self.enter(card, q, if m.theirs { q } else { me }, 0, m.tapped || m.attacking, m.haste, whom);
                 let i = self.idx(id)?;
                 if let Some(n) = m.counters { let n = self.num(n, c); if n > 0 { self.add_counters(i, n) } else if n < 0 { self.put_minus(i, -n, me) } }
                 let i = self.idx(id)?;

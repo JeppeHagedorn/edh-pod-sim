@@ -1388,6 +1388,7 @@ impl Game {
             // --- named3 (the other half is an instant)
             if instant && self.any.named && d.omen.is_some_and(|o| self.def(o).types & INSTANT != 0 && self.def(o).cost.x == 0) && self.legal(p, Action::Cast(f, OMEN + 1)) { seen.push(c); out.push(Action::Cast(f, OMEN + 1)) }
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p) && !self.flashes_by(p, c)
+                && !d.r.other.as_ref().is_some_and(|o| o.flash)
                 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) {
                 if self.legal(p, Action::Cast(f, HALF)) {
@@ -1450,6 +1451,8 @@ impl Game {
             } else if d.r.chapters.len() > 1 && !d.r.in_order {
                 xs = (1..=d.r.chapters.len() as i32).collect();
             }
+            // --- named7 (only its other cost gives it flash)
+            if instant && self.any.named && d.types & INSTANT == 0 && d.r.other.as_ref().is_some_and(|o| o.flash) && !q.flash && !self.quick(p, c) { xs.retain(|&x| x == 1) }
             for x in xs {
                 let a = Action::Cast(f, x);
                 if !self.legal(p, a) && !(first && cheaper) { continue }

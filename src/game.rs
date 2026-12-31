@@ -245,6 +245,8 @@ pub struct Perm {
     pub copy: bool,
     /// a token copy that isn't legendary
     pub common: bool,
+    /// --- named7: legendary by what is attached to it (`refresh`)
+    pub noble: bool,
     /// the card whose name was noted: this is it, face down as a 3/3
     pub noted: Option<CardId>,
     pub attacked: bool,
@@ -1670,7 +1672,7 @@ impl Game {
         let d = self.hot(self.looks(m));
         View { id: m.id, card: m.card, ctrl: m.ctrl, owner: m.owner, types: m.types, subs: m.subs, kw: m.kw, colors: if self.named.drab { 0 } else if m.motley != 0 { m.motley } else if let Some(k) = m.shapes.iter().rev().find_map(|s| s.colors) { k } else if m.moon { 0 } else if m.lizard { 16 } else { d.colors }, p: m.p,
                t: m.t, mv: d.mv, token: self.hot(m.real()).token || m.myriad || m.copy, tapped: m.tapped, attacking: m.attacking.is_some(), attacked: m.attacked,
-               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.has_x, pairs: m.pairs, legendary: d.legendary && !m.common || m.shapes.iter().any(|s| s.noble) || m.ring.is_some(), noted: m.noted, whence: None, real: self.card_of(m), laden: Self::marked(m) }
+               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.has_x, pairs: m.pairs, legendary: d.legendary && !m.common || m.shapes.iter().any(|s| s.noble) || m.ring.is_some() || m.noble, noted: m.noted, whence: None, real: self.card_of(m), laden: Self::marked(m) }
     }
     /// See `View::real`; of a merged permanent all of it, as one card (`parts`).
     fn card_of(&self, m: &Perm) -> CardId {
@@ -1866,7 +1868,7 @@ impl Game {
             // --- named3, names4, late
             Num::ItGrowth => self.third_num(n, c),
             // --- named7
-            Num::Paid(_) | Num::Fallen => self.num7(n, c),
+            Num::Paid(_) | Num::PaidAll(_) | Num::Fallen | Num::Dealt => self.num7(n, c),
             Num::HandPower(_) | Num::Pool(_) | Num::Dungeons(_) => self.names4_num(n, c),
             Num::Kept(_) | Num::Warps | Num::ExiledOpp(_) => self.num_late(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.num_blocks(n, c),
@@ -1992,7 +1994,7 @@ impl Game {
             }
             // --- alexios
             Cond::CommanderWaits => self.pl[me as usize].cmd_zone || self.pl[me as usize].partner_zone,
-            Cond::BlockedBySelf => c.n as u32 == c.src.id && c.src.id != 0,
+            Cond::BlockedBySelf => c.src.id != 0 && (c.n as u32 == c.src.id || /* --- named7: the creature with this Equipment */ self.any.named && self.idx(c.src.id).is_some_and(|i| self.bf[i].attached != 0 && self.bf[i].attached == c.n as u32)),
             Cond::AimedAtMine(n) => self.aimed_at_mine(me, *n),
             Cond::AimedAtBeast => self.aimed_at_beast(me),
             Cond::CanChain(names) => self.can_chain(me, names),
@@ -2070,7 +2072,7 @@ impl Game {
             Cond::AsItWas(_) | Cond::SpellIs(_) | Cond::YouPut => self.cond_events(k, c),
             // --- permits
             // --- named7
-            Cond::AimedAtUs | Cond::AimedAtLead | Cond::YouCounted | Cond::SrcCounted | Cond::OppSearched | Cond::OppExceeded | Cond::CameLast | Cond::Escaped | Cond::YourEnd => self.cond7(k, c),
+            Cond::AimedAtUs | Cond::AimedAtLead | Cond::YouCounted | Cond::SrcCounted | Cond::OppSearched | Cond::OppExceeded | Cond::CameLast | Cond::Escaped | Cond::YourEnd | Cond::Prowled(_) => self.cond7(k, c),
             // --- named3
             Cond::PlayedLand => self.named.third.landed >> (c.ctrl & 7) & 1 == 1,
             Cond::UsedLoyalty => self.named.more.used >> (c.ctrl & 7) & 1 == 1,
@@ -3114,7 +3116,7 @@ impl Game {
         // --- axonil
         // --- names3
         // --- named7
-        if self.any.named && spell.is_some_and(|v| v.id == 0) { self.note_paid(p, &used, &pool, spell) }
+        if self.any.named && spell.is_some_and(|v| v.id == 0) { self.note_paid(p, &used, &pool, spell, cost) }
         if self.any.named && spell.is_some_and(|v| v.id == 0) { self.named.more.beasts = used.iter().filter(|&&i| self.bf[i].types & CREATURE != 0).map(|&i| self.def(self.bf[i].card).r.mana.iter().map(|a| a.n).max().unwrap_or(1).max(1)).sum() }
         // (a creature tapped for convoke, or an artifact for improvise, is no mana)
         self.helped = if spell.is_some_and(|v| v.id == 0) { used.iter().filter(|&&i| self.convokes(i, spell)).count() as i32 } else { 0 };
@@ -3152,7 +3154,8 @@ impl Game {
         let pricks = if self.barbed > 0 { self.pricks_of(&used) } else { vec![] };
         // --- staples
         // --- events
-        let all: Vec<View> = if self.any.events && self.bf.iter().any(|m| self.hot(m.card).trig_mask & 1 << Ev::TapsForMana as u32 != 0) { used.iter().map(|&i| self.view(i)).collect() } else { vec![] };
+        let all: Vec<View> = if self.any.events && self.bf.iter().any(|m| self.hot(m.card).trig_mask & 1 << Ev::TapsForMana as u32 != 0 || /* --- named7 (a trigger that it gives to others) */ self.any.named && self.def(m.card).loans.iter().any(|&k| self.hot(k).trig_mask & 1 << Ev::TapsForMana as u32 != 0)) { used.iter().map(|&i| self.view(i)).collect() } else { vec![] };
+        let made: Vec<i32> = if all.is_empty() { vec![] } else { used.iter().map(|&i| self.mana_at(i).max(1)).collect() };
         let tapped: Vec<View> = if self.any.staples { used.iter().filter(|&&i| self.hot(self.bf[i].card).trig_mask & 1 << Ev::TapMana as u32 != 0).map(|&i| self.view(i)).collect() } else { vec![] };
         self.pl[p as usize].energy -= cost.e as i32 + energy;
         self.pl[p as usize].energy_paid += cost.e as i32 + energy;
@@ -3187,7 +3190,7 @@ impl Game {
         // --- staples
         for v in tapped { self.emit(Ev::TapMana, v, p) }
         // --- events
-        for v in all { self.emit(Ev::TapsForMana, v, p) }
+        for (v, n) in all.into_iter().zip(made) { self.emit_n(Ev::TapsForMana, v, p, n) }
         haste
     }
     pub fn from_card(&self, p: u8, f: From) -> Option<CardId> {
@@ -3295,6 +3298,8 @@ impl Game {
         if let (1, Some(k)) = (x, &d.r.other) { g += k.cost.g as i32 - d.cost.g as i32; (cost.c, cost.h) = (k.cost.c, k.cost.h) }
         // --- axonil
         if x != 1 { g += d.r.surcharge }
+        // --- named7
+        g += d.r.bends_n;
         for (k, m) in d.r.spree.iter().enumerate() {
             if x >> k & 1 == 1 { g += m.cost.g as i32; for i in 0..5 { cost.c[i] += m.cost.c[i] } }
         }
@@ -3641,6 +3646,12 @@ impl Game {
         }
         self.refresh();
     }
+    pub(super) fn replicate_ask(&mut self, cost: &Cost, c: &Ctx) {
+        let me = c.ctrl;
+        let most = (0..20).take_while(|k| { let mut all = *cost; for c in &mut all.c { *c *= *k as u8 } all.g *= *k as u8; self.is_human(me) && self.can_pay(me, &all, None, 0) }).collect::<Vec<i32>>();
+        let k = self.choose_number(me, "Replicate how many times?", Some(c.it.card), &most, |g| g.pick_replicas(me, cost, c.it.card, c.n) as usize) as i32;
+        self.replicate(me, cost, k, c.it.card, c.n);
+    }
     /// n token copies of a spell for its replicate cost.
     pub fn replicate(&mut self, p: u8, cost: &Cost, n: i32, card: CardId, x: i32) {
         // all at once: in parts, the first could take the colours of the next
@@ -3767,7 +3778,7 @@ impl Game {
             // --- shigeki
             plus: 0, swift: false, levels: false, age: 0, lizard: false,
             // --- irenicus
-            bound: false, prodded: vec![], pair: 0, hostage: None, skin: None, common: false,
+            bound: false, prodded: vec![], pair: 0, hostage: None, skin: None, common: false, noble: false,
             // --- loki
             fire: 0, singed: false, god: false,
             // --- magar
@@ -3811,11 +3822,13 @@ impl Game {
             }
         }
         // --- sidisi
-        let as_land = if def.r.copy_land { self.aim_land_copy(ctrl, &m) } else if def.r.grave_land.is_some() { self.buried_land(ctrl, card) } else if def.r.embalmed { self.buried_body(ctrl) } else { None };
+        let as_land = if def.r.copy_land { self.aim_land_copy(ctrl, &m) } else if def.r.grave_land.is_some() { self.buried_land(ctrl, card) } else if def.r.embalmed || def.r.body.is_some() { self.buried_body(ctrl, def.r.body.as_ref(), def.r.own_name) } else { None };
         // --- names3
         if let (Some(_), Some(f)) = (as_land, &def.r.grave_land) { m.shapes.push(blocks::Shape { subs: f.0[0].sub, lasting: true, copied: true, ..Default::default() }) }
         // --- names4 (Lazotep Convert)
         if let (Some(k), true) = (as_land, def.r.embalmed) { m.shapes.push(blocks::Shape { pt: Some([4, 4]), colors: Some(self.def(k).colors | 4), subs: self.db.sub_bit("Zombie"), lasting: true, copied: true, ..Default::default() }) }
+        // --- named7
+        if let (Some(_), Some(b)) = (as_land, &def.r.body) { if b.pt.is_some() || !b.sub.is_empty() { m.shapes.push(blocks::Shape { pt: b.pt, subs: b.sub.split(' ').fold(0, |a, w| a | self.db.sub_bit(w)), lasting: true, copied: true, ..Default::default() }) } }
         if let Some(copy) = as_land {
             say!(self, "    {} copies {}", def.name, self.def(copy).name);
             (m.card, def) = (copy, self.def(copy));
@@ -3938,7 +3951,7 @@ impl Game {
         if def.r.marks { self.choose_mark(id) }
         if def.r.all_lands > 0 { self.pl[self.active as usize].land_drops += def.r.all_lands }
         // --- zaffai
-        if def.r.loyalty > 0 { self.bf[i].charge = self.swelled(i, def.r.loyalty + extra - if def.r.compleated && self.named.bled && cast { 2 } else { 0 }, false) }
+        if def.r.loyalty > 0 { self.bf[i].charge = self.swelled(i, def.r.loyalty + extra - if def.r.compleated && self.named.bled && cast { 2 * self.named.seven.bled.max(1) } else { 0 }, false) }
         if let Some(f) = &def.r.enter_exile {
             let gy = self.pl[ctrl as usize].gy.clone();
             let best = |g: &Game| (0..gy.len()).filter(|&k| g.fits(f, &g.card_view(gy[k], ctrl), ctrl, 0)).max_by_key(|&k| (g.def(gy[k]).mv, !g.def(gy[k]).hold));
@@ -3968,7 +3981,7 @@ impl Game {
         // --- wort
         // --- sidisi
         // --- names4 (it isn't tapped, and may be the other face of another card)
-        if as_land && self.def(card).r.embalmed { self.bf[i].orig = self.bf[i].orig.or(Some(card)); self.bf[i].stays = true } else
+        if as_land && (self.def(card).r.embalmed || self.def(card).r.body.is_some()) { self.bf[i].orig = self.bf[i].orig.or(Some(card)); self.bf[i].stays = true } else
         if as_land { (self.bf[i].orig, self.bf[i].stays, self.bf[i].tapped) = (Some(card), true, true) }
         // --- brago
         // --- hapatra
@@ -4501,6 +4514,8 @@ impl Game {
             // --- names2
             if self.any.named { self.torn_off() }
             if self.any.named { self.guards_gone() }
+            // --- named7
+            if self.any.named { self.heads_lost() }
             if self.pl.iter().any(|q| q.reshuffle) { self.reshuffle() }
             if self.pl.iter().any(|q| q.watches_grave) { self.watch_graves() }
             // --- staples
@@ -4616,10 +4631,10 @@ impl Game {
         if self.any.ivy { self.slip_leashes() }
         for i in (0..self.bf.len()).rev() {
             let m = &self.bf[i];
-            if (self.hot(m.card).legendary || self.any.named && m.shapes.iter().any(|s| s.noble)) && !(self.any.events && self.no_legend_rule(i)) && !(self.any.ivy && self.pl[m.ctrl as usize].many_legends) && (!m.common || m.ring.is_some()) && m.skin.is_none() && !m.myriad && !m.robot && !self.renamed(m) {
+            if (self.hot(m.card).legendary || m.noble || self.any.named && m.shapes.iter().any(|s| s.noble)) && !(self.any.events && self.no_legend_rule(i)) && !(self.any.ivy && self.pl[m.ctrl as usize].many_legends) && (!m.common || m.ring.is_some()) && m.skin.is_none() && !m.myriad && !m.robot && !self.renamed(m) {
                 // first a token that goes away at the end of turn, then another copy, then the older one
                 let rank = |m: &Perm| 2 * m.until.is_some() as u8 + (m.copy || m.stays) as u8;
-                let twin = |j: usize| { let o = &self.bf[j]; (o.card == m.card || self.any.ivy && self.same_name(o.card, m.card)) && o.ctrl == m.ctrl && (!o.common || o.ring.is_some()) && o.skin.is_none() && !o.myriad && !o.robot && !self.renamed(o) };
+                let twin = |j: usize| { let o = &self.bf[j]; (o.card == m.card || self.any.ivy && self.same_name(o.card, m.card)) && o.ctrl == m.ctrl && (!o.common || o.ring.is_some()) && o.skin.is_none() && !o.myriad && !o.robot && !self.renamed(o) && /* --- named7 (an Aura makes only one of them legendary) */ (self.hot(o.card).legendary || o.noble || o.shapes.iter().any(|s| s.noble)) };
                 let later = if self.any.events { self.twin_of(i, &twin, &rank) } else { (i + 1..self.bf.len()).filter(|&j| twin(j)).max_by_key(|&j| rank(&self.bf[j])) };
                 let Some(j) = later else { continue };
                 let goes = if rank(&self.bf[j]) > rank(m) { j } else { i };
@@ -4770,7 +4785,7 @@ impl Game {
         // --- staples
         if self.any.watches && n == 1 { self.pinged(src, None, q) }
         // --- named3
-        if self.any.named && combat { self.third_hit(src, q) }
+        if self.any.named && combat { self.third_hit(src, q); self.named.seven.prowlers.push(*src) }
         self.pl[q as usize].dmg_turn += n;
         self.stats.dmg_dealt[src.ctrl as usize] += n;
         self.stats.hit[q as usize] = if src.commander { self.idx(src.id).map_or(src.ctrl, |i| self.bf[i].owner) } else { src.ctrl };
@@ -6483,11 +6498,7 @@ impl Game {
                     say!(self, "    charges {} ({} counters)", self.def(self.bf[i].card).name, self.bf[i].charge);
                 }
             }
-            Fx::Replicate { cost } => {
-                let most = (0..20).take_while(|k| { let mut all = *cost; for c in &mut all.c { *c *= *k as u8 } all.g *= *k as u8; self.is_human(me) && self.can_pay(me, &all, None, 0) }).collect::<Vec<i32>>();
-                let k = self.choose_number(me, "Replicate how many times?", Some(c.it.card), &most, |g| g.pick_replicas(me, cost, c.it.card, c.n) as usize) as i32;
-                self.replicate(me, cost, k, c.it.card, c.n);
-            }
+            Fx::Replicate { cost } => self.replicate_ask(cost, c),
             Fx::NextLess { f, n } => self.pl[me as usize].next_less.push((f, n)),
             Fx::BecomeCopy => {
                 let mut all: Vec<(f32, CardId, u32)> = vec![];
@@ -6976,7 +6987,7 @@ impl Game {
             | Fx::Mantle | Fx::FitOut | Fx::Gild | Fx::PoisonTo { .. } | Fx::Pawprints { .. } | Fx::OneEach | Fx::Chant | Fx::Guarded { .. } | Fx::Replay { .. } | Fx::Unbound | Fx::Stiffen | Fx::Bond { .. } | Fx::Blitzed { .. } | Fx::Split { .. } | Fx::Comet | Fx::Acres => self.apply_names(fx, c),
             // --- names4
             Fx::Starforge | Fx::CourtCopy { .. } | Fx::Second | Fx::Amulet | Fx::Cube | Fx::ExileToll | Fx::SiegeCopies | Fx::SiegeTake | Fx::Slice { .. } | Fx::AfterCombat | Fx::Initiative | Fx::Venture { .. } | Fx::Runestone | Fx::HandAway | Fx::Impound | Fx::TwoOf { .. } | Fx::TapTuck | Fx::Lair | Fx::Throne => self.apply_dungeons(fx, c),
-            Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Shades { .. } | Fx::HueShield { .. } | Fx::Stutter { .. } | Fx::Obliterate | Fx::ExileByVote | Fx::Dilemma | Fx::JoinForces | Fx::OneOfEach { .. } | Fx::Transmute | Fx::Deluge { .. } | Fx::TwoDice { .. }
+            Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Shades { .. } | Fx::HueShield { .. } | Fx::Stutter { .. } | Fx::Obliterate | Fx::ExileByVote | Fx::Dilemma | Fx::JoinForces { .. } | Fx::OneOfEach { .. } | Fx::Transmute | Fx::Deluge { .. } | Fx::TwoDice { .. }
             | Fx::Grind { .. } | Fx::Unspell | Fx::ReturnAuras | Fx::Voyage { .. } | Fx::Root { .. } | Fx::Scion { .. } | Fx::PassRight | Fx::HandOverSelf | Fx::Nemesis | Fx::Raid
             | Fx::Arise { .. } | Fx::CopyCommon | Fx::FreeIt | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::StealSpells { .. } | Fx::OpenTop { .. } | Fx::Poach { .. } | Fx::CourtTop | Fx::Hex | Fx::LoseCounters | Fx::Blooded | Fx::BloodPrep | Fx::CastCopyX { .. } | Fx::Mimic { .. } | Fx::Handy => self.apply_names4(fx, c),
             // --- names2
@@ -6988,7 +6999,8 @@ impl Game {
             | Fx::Compare | Fx::Destiny | Fx::ExchangeLife | Fx::PreventNext { .. } | Fx::Smog { .. } | Fx::Comeuppance | Fx::CastOld | Fx::FireBy { .. } | Fx::Reflect { .. } | Fx::BlockingToken { .. } | Fx::LateCombat | Fx::Shelve { .. } | Fx::TopFree | Fx::LetX { .. } | Fx::Muzzle { .. }
             | Fx::EndTurn | Fx::Scar { .. } => self.apply_named3(fx, c),
             // --- named7
-            Fx::Unfight { .. } | Fx::Flips { .. } | Fx::FaceUp { .. } | Fx::AirbendAny | Fx::GoadEver { .. } | Fx::BeLike | Fx::AllLike { .. } | Fx::SameTough => self.apply_named7(fx, c),
+            Fx::Unfight { .. } | Fx::Flips { .. } | Fx::FaceUp { .. } | Fx::AirbendAny | Fx::GoadEver { .. } | Fx::BeLike | Fx::AllLike { .. } | Fx::SameTough | Fx::ChainBolt { .. } | Fx::Promise | Fx::River { .. } | Fx::Plunderers | Fx::Abduct | Fx::SuspendCard { .. } | Fx::Allons { .. } | Fx::TimeTravel { .. } | Fx::GiantKind | Fx::Cannon | Fx::Quandary | Fx::Larceny | Fx::Amalgam
+            | Fx::Negotiate | Fx::Artisan | Fx::ReplicateOwn | Fx::OmnathTop | Fx::Cloak { .. } | Fx::Calamity { .. } => self.apply_named7(fx, c),
             Fx::Lasts { .. } | Fx::Cellar | Fx::Muck | Fx::Perdition | Fx::Active { .. } | Fx::NextCopies { .. } | Fx::EachColor { .. } | Fx::CallOver | Fx::SearchCast { .. } | Fx::AirbendOne { .. } | Fx::Cling | Fx::AllLive | Fx::Unlock { .. } => self.apply_names2(fx, c),
             // --- end
         }
@@ -7453,10 +7465,14 @@ impl Game {
                 self.unpaid = true;
                 // --- named (mana for the Phyrexian symbol, if there is any)
                 if self.any.named && d.r.compleated { let k = Cost { h: (cost.h.0 & !64, cost.h.1), ..cost }; self.named.bled = cost.h.0 & 64 != 0 && !self.can_pay(p, &k, Some(&v), 0); if !self.named.bled { cost = k } }
+                // --- named7 (as few of several symbols as will do are paid with life)
+                let bled = if self.any.named && d.r.compleated && self.named.bled { self.bleed_few(p, &mut cost, &v) } else { 0 };
+                self.named.seven.bled = bled;
                 *self.apart.borrow_mut() = self.priced(p, card, f, x).unwrap_or_default();
                 // --- staples (the creature that is tapped for harmonize makes no mana as well)
                 let singer = if let (From::Gy(_), true, None) = (f, d.r.harmonize.is_some(), ruled) { self.harmony(p, card, x, &mut cost) } else { None };
                 let mut haste = self.pay(p, &cost, Some(&v), singer.or(palace).unwrap_or(spared));
+                if bled > 0 && cost.h.0 & 64 == 0 { self.lose_life(p, 2 * bled) }
                 self.apart.borrow_mut().clear();
                 self.via.set(None);
                 if let Some(i) = singer.and_then(|h| self.idx(h)) { self.bf[i].tapped = true; say!(self, "    taps {}", self.def(self.bf[i].card).name) }

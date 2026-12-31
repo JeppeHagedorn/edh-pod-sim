@@ -51,6 +51,7 @@ impl Game {
                 let most = |l: Vec<u8>| l.into_iter().map(of).max().unwrap_or(0);
                 match who {
                     Whose::You => of(c.ctrl),
+                    Whose::Attacked => self.idx(c.src.id).and_then(|i| self.bf[i].attacking).map_or(0, of),
                     Whose::That => of(c.that),
                     Whose::OppsMax => most(self.opps(c.ctrl)),
                     Whose::OppsMin => self.opps(c.ctrl).into_iter().map(of).min().unwrap_or(0),

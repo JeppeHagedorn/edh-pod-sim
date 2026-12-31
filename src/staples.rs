@@ -1097,7 +1097,8 @@ impl Game {
                 let ids = self.aim_perms(None, "Which # gets it until your next turn?", to, c);
                 for id in ids { if let Some(i) = self.idx(id) { let had = if self.bf[i].guise.1 == me { self.bf[i].guise.0 } else { 0 }; self.bf[i].guise = (had | kw.0, me) } }
             }
-            Fx::KeepKinds { all, nonland } => {
+            Fx::KeepKinds { all, nonland, mine } => {
+                let mine = mine.as_ref().is_some_and(|k| self.cond(k, c));
                 let mut gone = vec![];
                 let of: Vec<u8> = if *all { (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect() } else { self.opps(me) };
                 let land = |g: &Game, i: usize| *nonland && g.bf[i].types & LAND != 0;
@@ -1105,10 +1106,12 @@ impl Game {
                     let mut kept: Vec<u32> = vec![];
                     for (t, word) in [(ARTIFACT, "artifact"), (CREATURE, "creature"), (ENCHANTMENT, "enchantment"), (LAND, "land"), (PLANESWALKER, "planeswalker")] {
                         if *nonland && t == LAND { continue }
-                        let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & t != 0 && !land(g, i)).collect::<Vec<_>>();
+                        let of = move |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & t != 0 && !land(g, i)).collect::<Vec<_>>();
                         let best = |g: &Game| of(g).into_iter().max_by(|&a, &b| { let v = |i: usize| if kept.contains(&g.bf[i].id) { -1.0 } else if g.side(i) != q { 0.0 } else { g.perm_value(i) }; v(a).total_cmp(&v(b)) });
                         let title = self.titled(q, || format!("Keep which {word}?"));
-                        if let Some(i) = self.choose_perm(q, &title, about, false, of, best) { kept.push(self.bf[i].id) }
+                        // --- named7 (the others keep what is worth least)
+                        let worst = |g: &Game| of(g).into_iter().min_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)));
+                        if let Some(i) = if mine && q != me { let t = self.titled(me, || format!("{} keeps which {word}?", self.name(q))); self.choose_perm(me, &t, about, false, of, worst) } else { self.choose_perm(q, &title, about, false, of, best) } { kept.push(self.bf[i].id) }
                         if self.over { return }
                     }
                     let mine: Vec<u32> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && !kept.contains(&self.bf[i].id) && !land(self, i) && self.sacrificable(i)).map(|i| self.bf[i].id).collect();
@@ -2808,7 +2811,7 @@ impl Game {
         if d.types & LAND != 0 || d.cost.x > 0 || !(d.r.sac_cost.is_none() && d.r.spree.is_empty() && d.r.pick_one.is_empty() && d.r.or_modes.is_empty() && !d.r.sac_x && d.r.blight_cost == 0) { return None }
         if let From::Exile(i) = f { if self.pl[p as usize].exile.get(i).is_none_or(|e| e.free || e.by >= GLEANED) { return None } }
         let v = self.view_from(card, p, f);
-        let (o, giver) = self.rare(OFFERS).filter(|m| m.ctrl == p).find_map(|m| { let o = self.def(m.card).r.offer.as_ref()?; ((matches!(f, From::Hand(_)) || !o.hand) && self.offer_open(p, o, m.id, f)).then_some(())?; self.fits(&o.f, &v, p, m.id).then_some((o, m.card)) })?;
+        let (o, giver) = self.rare(OFFERS).filter(|m| m.ctrl == p).find_map(|m| { let o = self.def(m.card).r.offer.as_ref()?; ((matches!(f, From::Hand(_)) || !o.hand) && self.offer_open(p, o, m.id, f)).then_some(())?; (self.fits(&o.f, &v, p, m.id) && (!o.prowl || self.prowls(p, card))).then_some((o, m.card)) })?;
         // (from the graveyard or the library only where that has no other price of its own)
         let was = self.via.get();
         if self.any.zones && matches!(f, From::Gy(_) | From::Top) {
@@ -2923,6 +2926,8 @@ impl Game {
         // (not what goes into exile instead)
         let lies = self.law & NO_GRAVEYARD == 0 && !self.named.cellar.contains(&q) && !self.voids(q) && !self.leylined(q) && !(self.any.named && self.devourer(q, q).is_some());
         if lies { self.pl[q as usize].sunk.push(card) }
+        // --- named7
+        if lies && self.def(card).r.blesses { self.named.seven.blessed.push(q) }
         self.court.milled += (self.court.milling && self.def(card).types & LAND == 0) as i32;
         // --- events
         if self.any.events && lies { let v = self.plain_view(card, q); self.emit(Ev::Sunk, v, q) }

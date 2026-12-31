@@ -1027,7 +1027,7 @@ impl Game {
             Fx::Obliterate => "exile everything that has a color its controller didn't choose alone".into(),
             Fx::ExileByVote => "vote for a permanent to exile".into(),
             Fx::Dilemma => "each opponent chooses silence or snitch".into(),
-            Fx::JoinForces => "each player may pay mana; everybody draws that many cards".into(),
+            Fx::JoinForces { fx } => if fx.is_empty() { "each player may pay mana; everybody draws that many cards".into() } else { "each player may pay mana; what happens for everybody goes by that".into() },
             Fx::OneOfEach { .. } => "take one card of each type from the top of your library".into(),
             Fx::Transmute => "sacrifice an artifact and search for another".into(),
             Fx::Deluge { .. } => "exile an instant or sorcery card from a graveyard and cast copies of it".into(),

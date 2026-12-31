@@ -325,6 +325,8 @@ impl Game {
     /// The same without sacrificing any of `kept`.
     fn meet_but(&mut self, p: u8, a: &Act, v: View, c: &mut Ctx, kept: &[u32]) -> bool {
         let cost = self.act_cost(p, a, v, 0);
+        // --- named7 (waterbend)
+        if a.bends { self.bend_act(p, a, v, 0, &cost) }
         if cost.mv() > 0 || cost.e > 0 {
             *self.apart.borrow_mut() = self.set_apart(p, a, &v, 0).unwrap_or_default();
             self.pay(p, &cost, None, 0);

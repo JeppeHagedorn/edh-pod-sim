@@ -44,7 +44,7 @@ impl Game {
         if let Some(i) = self.idx(id) { if self.bf[i].attacking.is_some() { self.bf[i].at = to.1; self.unblocked.push(id) } }
     }
     // ---- keywords
-    pub(super) fn apply_late(&mut self, fx: &Fx, c: &mut Ctx) {
+    pub(super) fn apply_late(&mut self, fx: &'static Fx, c: &mut Ctx) {
         match fx {
             Fx::Flank => {
                 let flanks = |c: CardId, g: &Game| g.def(c).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Flank)));
@@ -92,7 +92,7 @@ impl Game {
             }
             Fx::Sky { to } => self.turn_sky(match to.as_str() { "day" => 1, "night" => 2, _ => if self.late.sky == 1 { 2 } else { 1 } }),
             Fx::Mounted { to } => for id in self.aim_perms(None, "Which # is saddled?", to, c) { if let Some(i) = self.idx(id).filter(|&i| self.def(self.bf[i].card).r.saddle) { self.bf[i].crewed = true } },
-            Fx::LetPlay { until, free, any, f } => {
+            Fx::LetPlay { until, free, any, f, one, cond, tied } => {
                 let me = c.ctrl;
                 let last = match until {
                     Span2::Turn => self.turn,
@@ -102,7 +102,17 @@ impl Game {
                 };
                 // (first all out, then all in: cards of one name are alike)
                 let mut terms = vec![];
-                for v in self.moved.clone() {
+                // --- named7
+                let by = cond.as_ref().map_or(0, |k| self.lease(c.src, *tied, k));
+                let mut of = self.moved.clone();
+                if *one {
+                    of.retain(|v| v.real != NO_CARD && self.fits(f, &self.plain_view(v.real, v.owner), me, c.src.id));
+                    let ks: Vec<CardId> = of.iter().map(|v| v.real).collect();
+                    let best = |g: &Game| (0..ks.len()).max_by(|&a, &b| { let v = |k: CardId| { let d = g.def(k); (if d.types & LAND != 0 { 1.5 } else { d.mv as f32 }) - if d.mv > g.bf.iter().filter(|m| m.ctrl == me && m.types & LAND != 0).count() as i32 + 1 { 4.0 } else { 0.0 } }; v(ks[a]).total_cmp(&v(ks[b])) });
+                    let Some(k) = self.choose_card(me, "Which of them may you play?", Some(c.src.card), false, &ks, best) else { return };
+                    of = vec![of[k]];
+                }
+                for v in of {
                     let (card, o) = (v.real, v.owner);
                     if card == NO_CARD || !self.fits(f, &self.plain_view(card, o), me, c.src.id) { continue }
                     // (it lies in exile, or is playable already: on other terms from now on)
@@ -110,7 +120,7 @@ impl Game {
                     else if let Some(k) = self.pl[me as usize].exile.iter().rposition(|x| x.card == card && x.owner == o) { self.pl[me as usize].exile.remove(k); }
                     else { continue }
                     say!(self, "    {} may play {} from exile", self.name(me), self.def(card).name);
-                    terms.push(Playable { card, until: last, burn: 0, free: *free, owner: o, any: *any, by: 0 });
+                    terms.push(Playable { card, until: last, burn: 0, free: *free, owner: o, any: *any, by });
                 }
                 self.pl[me as usize].exile.extend(terms);
             }
@@ -135,6 +145,8 @@ impl Game {
     }
     /// Hexproof from sources of these colours or types.
     pub(crate) fn hidden_from(&self, i: usize, colors: u8, types: u8) -> bool {
+        // --- named7 (Tam)
+        if self.any.named && colors & 31 & self.view(i).colors != 0 && self.bf[i].types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl == self.bf[i].ctrl && m.id != self.bf[i].id && !m.blank && self.def(m.card).r.veils) { return true }
         !self.bf[i].blank && self.def(self.bf[i].card).r.hex_from.as_ref().is_some_and(|(k, t)| {
             k.chars().any(|c| "WUBRG".find(c).is_some_and(|j| colors >> j & 1 == 1)) || t.split_whitespace().any(|w| crate::db::type_bit(w).is_some_and(|b| types & b != 0))
         })

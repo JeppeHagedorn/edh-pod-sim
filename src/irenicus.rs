@@ -33,6 +33,8 @@ impl Game {
     pub(crate) fn cant_be_out(&self, q: u8) -> bool {
         self.any.rare & CANT_LOSE != 0 && self.rare(CANT_LOSE).any(|m| m.ctrl == q) || self.any.lasting && (self.bf.iter().any(|m| m.given.is_some() && m.ctrl == q && !m.blank && m.gifts().iter().any(|g| self.def(g.0).r.cant_lose))
             || { let l = &self.pl[q as usize]; l.alive && l.emblems.iter().copied().chain(l.rules.iter().map(|r| r.card)).any(|c| self.def(c).r.cant_lose) }) || self.unlosing(q)
+            // --- named7 (Cloudsteel Kirin on one of its creatures)
+            || self.any.named && self.bf.iter().any(|m| m.attached != 0 && !m.blank && self.def(m.card).r.safe_worn && self.idx(m.attached).is_some_and(|i| self.bf[i].ctrl == q))
     }
     /// It was given to its controller for good, or wears something that says so.
     pub(crate) fn bound(&self, i: usize) -> bool {

@@ -86,12 +86,14 @@ impl Game {
         d.back.is_some() || d.r.siege.is_some() || d.night.is_some_and(|n| self.def(n).types & (INSTANT | SORCERY) == 0) || d.half.is_some_and(|h| !d.r.half_mode && self.def(h).types & PERMANENT != 0) || !crate::db::other_faces(&d.r).is_empty()
     }
     /// Lazotep Convert: a creature card in any graveyard.
-    pub(super) fn buried_body(&mut self, p: u8) -> Option<CardId> {
+    pub(super) fn buried_body(&mut self, p: u8, b: Option<&'static Body>, own: bool) -> Option<CardId> {
         let mut of: Vec<CardId> = self.pl.iter().flat_map(|q| q.gy.iter().copied()).filter(|&k| self.def(k).types & CREATURE != 0).collect();
         of.sort();
         of.dedup();
-        let worth = |g: &Game, k: CardId| { let d = g.def(k); d.engine - if d.legendary && g.bf.iter().any(|m| m.ctrl == p && m.card == k) { 9.0 } else { 0.0 } - if d.r.harm.is_some() { 3.0 } else { 0.0 } };
-        let k = self.choose_card(p, "Enter as a copy of which creature card? (A 4/4 black Zombie as well.)", None, true, &of, |g| (0..of.len()).filter(|&k| worth(g, of[k]) > 0.5).max_by(|&a, &b| worth(g, of[a]).total_cmp(&worth(g, of[b]))));
+        let worth = |g: &Game, k: CardId| { let d = g.def(k); d.engine + if b.is_some_and(|b| b.pt.is_none()) { 0.6 + 1.1 * d.p.max(0) as f32 + 0.4 * d.t.max(0) as f32 } else { 0.0 } - if d.legendary && !own && g.bf.iter().any(|m| m.ctrl == p && m.card == k) { 9.0 } else { 0.0 } - if d.r.harm.is_some() { 3.0 } else { 0.0 } };
+        let k = self.choose_card(p, &match b { None => "Enter as a copy of which creature card? (A 4/4 black Zombie as well.)".into(), Some(b) if b.pt.is_some() => format!("Enter as a copy of which creature card? (A 4/4 {} as well.)", b.sub), _ => "Enter as a copy of which creature card?".to_string() }, None, true, &of, |g| (0..of.len()).filter(|&k| worth(g, of[k]) > 0.5).max_by(|&a, &b| worth(g, of[a]).total_cmp(&worth(g, of[b]))));
+        // --- named7 ("when you do, exile that card")
+        if let (Some(k), true) = (k, b.is_some_and(|b| b.exile)) { for q in 0..self.pl.len() { if let Some(j) = self.pl[q].gy.iter().position(|&x| x == of[k]) { self.pl[q].gy.remove(j); self.pl[q].gone.push(of[k]); break } } }
         k.map(|k| of[k])
     }
     pub(super) fn apply_battles(&mut self, fx: &'static Fx, c: &mut Ctx) {

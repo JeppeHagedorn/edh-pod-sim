@@ -160,7 +160,7 @@ impl Game {
     }
 
     // ---- the Ring
-    pub(super) fn is_legend(&self, m: &Perm) -> bool { self.def(m.card).legendary || m.ring.is_some() }
+    pub(super) fn is_legend(&self, m: &Perm) -> bool { self.def(m.card).legendary || m.ring.is_some() || m.noble }
     /// The colours of p's legendary creatures.
     pub(super) fn legend_colours(&self, p: u8) -> u8 {
         (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0).map(|i| self.view(i)).filter(|v| v.legendary).fold(0, |k, v| k | v.colors) & 31

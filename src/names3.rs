@@ -190,6 +190,8 @@ impl Game {
             // --- named3
             _ if self.may_betray(e).is_some() => self.may_betray(e),
             BURIED => Some(self.pl[e.owner as usize].gy.contains(&e.card)),
+            // --- named7
+            x if named7::leased(x) => Some(self.may_lease(p, x)),
             // --- names4
             _ => self.may_play4(p, e),
         }
@@ -215,9 +217,12 @@ impl Game {
     /// A card with madness was discarded: it may be cast for that cost.
     pub(super) fn maddened(&mut self, p: u8, card: CardId) {
         let Some(cost) = self.def(card).r.madness else { return };
+        // --- named7
+        let life = self.def(card).r.madness_life;
+        if life > 0 && !self.can_bleed(p, life) { return }
         if self.over || !self.can_pay(p, &cost, None, 0) || !self.castable_free(p, card) { return }
         let Some(k) = self.pl[p as usize].gy.iter().rposition(|&x| x == card) else { return };
-        let go = |g: &mut Game| { g.pl[p as usize].gy.remove(k); g.pay(p, &cost, None, 0); say!(g, "    {} has madness", g.def(card).name); g.cast_free(p, card, p, After::Graveyard, false, false) };
+        let go = |g: &mut Game| { g.pl[p as usize].gy.remove(k); g.pay(p, &cost, None, 0); if life > 0 { g.lose_life(p, life) } say!(g, "    {} has madness", g.def(card).name); g.cast_free(p, card, p, After::Graveyard, false, false) };
         if self.ask_each(p, &format!("Cast {} for its madness cost?", self.def(card).name), Some(card), 2, |_, k| yes_no(k), |g, k| if k == 0 { go(g) }) == 0 { go(self) }
     }
 

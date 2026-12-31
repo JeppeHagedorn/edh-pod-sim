@@ -31,6 +31,8 @@ impl Game {
     }
     /// Does this attack without being ready? `q`: against this player.
     pub(crate) fn rushes(&self, m: &Perm, q: Option<u8>) -> bool {
+        // --- named7 (Instill Energy)
+        self.any.named && self.bf.iter().any(|o| o.attached == m.id && !o.blank && self.def(o.card).r.spurs) ||
         self.any.rush && self.bf.iter().filter(|o| !o.blank && self.def(o.card).r.rush).any(|o| match q {
             Some(q) => q != o.ctrl,
             None => o.ctrl == m.ctrl || self.opps(o.ctrl).iter().any(|&q| q != m.ctrl),

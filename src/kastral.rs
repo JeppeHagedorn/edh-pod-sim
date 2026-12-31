@@ -72,6 +72,8 @@ impl Game {
         for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
             let r = &self.def(m.card).r;
             let Some((f, k)) = &r.aim_tax else { continue };
+            // --- named7 (a mode of Monastery Siege)
+            if r.aim_tax_if.as_ref().is_some_and(|k| { let v = self.view(self.idx(m.id).unwrap()); !self.cond(k, &Ctx { x: self.mode_of(&v), ..self.ctx(q, v) }) }) { continue }
             if r.aim_tax_once && self.aim_covered || !self.fits_at(f, i, q, m.id) { continue }
             n += k;
             once |= r.aim_tax_once;

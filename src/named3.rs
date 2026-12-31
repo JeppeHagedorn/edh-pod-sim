@@ -255,6 +255,8 @@ impl Game {
     pub(crate) fn fought_enough(&self) -> bool { self.arms.combats >= if self.depth > 0 { 3 } else { 24 } }
     /// Ethersworn Canonist: p has cast a spell that is no artifact.
     pub(super) fn one_more_no(&self, p: u8, card: CardId) -> bool {
+        // --- named7
+        if self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_kind.as_ref().is_some_and(|f| self.fits(f, &self.card_view(card, p), m.ctrl, m.id) && self.named.seven.casts.iter().any(|(q, v)| *q == p && self.fits(f, v, m.ctrl, m.id)))) { return true }
         self.named.third.nonart[p as usize & 7] > 0 && self.def(card).types & ARTIFACT == 0 && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_nonartifact)
     }
     /// The abilities of a permanent were countered by this creature: it has none as long as that one stays.

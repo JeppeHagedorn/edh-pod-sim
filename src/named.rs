@@ -210,6 +210,7 @@ impl Game {
         self.refresh_names3();
         // --- names4
         self.refresh_names4();
+        self.refresh_named7();
     }
     /// What this costs somebody who may spend mana as though it were mana of any colour ({C} stays what it is).
     pub(super) fn dyed(&self, p: u8, cost: &Cost, spell: Option<&View>) -> Option<Cost> {
@@ -272,7 +273,7 @@ impl Game {
     /// The best plain mana ability among the borrowed ones.
     pub(super) fn borrowed_mana(&self, i: usize) -> Option<&'static ManaAb> {
         let own = self.def(self.bf[i].card);
-        let mut of = if own.r.mana_too && own.r.apes.is_some() { self.others_cards(i) } else { vec![] };
+        let mut of = if own.r.ooze && !self.bf[i].blank { self.oozed() } else if own.r.mana_too && own.r.apes.is_some() { self.others_cards(i) } else { vec![] };
         for m in self.bf.iter().filter(|m| !m.blank && !m.kept.is_empty()) {
             let r = &self.def(m.card).r;
             if r.mana_too && r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) { of.extend(m.kept.iter().map(|k| k.0).filter(|&k| self.def(k).types & CREATURE != 0)) }
@@ -1183,7 +1184,7 @@ impl Game {
     // ---- winning and losing
     /// Something says that p can't win the game: a rule of its own (Abyssal Persecutor), or an opponent's (Platinum Angel).
     pub(super) fn cant_win(&self, p: u8) -> bool {
-        self.any.gifts && self.has(p, |r| r.mercy) || self.opps(p).into_iter().any(|q| self.has(q, |r| r.cant_lose))
+        self.any.gifts && self.has(p, |r| r.mercy) || self.opps(p).into_iter().any(|q| self.has(q, |r| r.cant_lose) || self.any.named && self.cant_be_out(q))
     }
     /// The world rule (704.5k): only the newest one stays.
     pub(super) fn one_world(&mut self) {

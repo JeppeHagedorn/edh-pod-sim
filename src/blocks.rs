@@ -334,6 +334,8 @@ impl Game {
             // --- names3 (what it has besides as a copy, or was given)
             if m.id == self.bf[i].id { for k in m.also.into_iter().chain(m.gifts().iter().map(|g| g.0)) { out.extend(self.def(k).r.act.iter().map(|a| (k, a))) } }
             if m.id == self.bf[i].id && d.r.apes.is_some() { out.extend(self.aped(i)) }
+            // --- named7
+            if m.id == self.bf[i].id && d.r.ooze { out.extend(self.oozed().into_iter().flat_map(|k| self.def(k).r.act.iter().filter(|a| a.zone == Zone::Battlefield && a.loyalty.is_none()).map(move |a| (k, a)))) }
             // --- names4
             if m.id == self.bf[i].id && d.r.sages { out.extend(self.sage_acts(i)) }
             if d.r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) {

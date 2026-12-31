@@ -565,6 +565,7 @@ from forge_words import Words       # noqa: E402
 from forge_dungeons import Dungeons # noqa: E402
 # --- late
 from forge_late import Late         # noqa: E402  (the third try)
+from forge_bends import Bends       # noqa: E402
 
 
 class Converter(Staples, Blocks, Lines, Effects, Card):
@@ -577,7 +578,7 @@ class General(Dungeons, Words, Lasting, Events, Costs, Moves, Sets, Converter):
 
 
 # --- late
-class Latest(Late, General):
+class Latest(Bends, Late, General):
     """The third try, for cards that `General` refuses as well: whatever it takes, the entries of all others stay as they are."""
 
 

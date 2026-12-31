@@ -57,6 +57,8 @@ impl Game {
         let (card, p) = (self.bf[i].card, self.bf[i].ctrl);
         if self.def(card).r.modes > 1 && self.bf[i].x == 0 {
             let words: Vec<String> = self.def(card).text.lines().filter_map(|l| l.strip_prefix("• ")).map(String::from).collect();
+            // --- named7
+            let words = if self.def(card).r.one_way { vec!["Left (the next in turn order)".into(), "Right".into()] } else { words };
             let n = self.def(card).r.modes as usize;
             self.bf[i].x = 1 + self.ask_by(p, "Which one?", Some(card), n, |_, k| Pick::Text(words.get(k).cloned().unwrap_or_else(|| format!("Mode {}", k + 1))), |_| 0) as i32;
         }
@@ -147,7 +149,10 @@ impl Game {
     /// Every rule about damage: whose, the permanent that has it (0: none), the entry it is written in. Those that last for a while, too.
     pub(super) fn harms(&self) -> impl Iterator<Item = (u8, u32, CardId, &'static Harm)> + '_ {
         let more = if self.any.lasting { self.rulings() } else { vec![] };
-        self.bf.iter().filter(|m| !m.blank).map(|m| (m.ctrl, m.card, m.id)).chain(more.into_iter().map(|x| (x.0, x.1, x.2))).flat_map(|(p, card, id)| self.def(card).r.damage.iter().map(move |h| (p, id, card, h)))
+        self.bf.iter().filter(|m| !m.blank).map(|m| (m.ctrl, m.card, m.id))
+            // --- named7 (what a creature was given)
+            .chain(self.bf.iter().filter(|m| self.any.named && m.given.is_some() && !m.blank).flat_map(|m| m.gifts().iter().map(move |g| (m.ctrl, g.0, m.id))))
+            .chain(more.into_iter().map(|x| (x.0, x.1, x.2))).flat_map(|(p, card, id)| self.def(card).r.damage.iter().map(move |h| (p, id, card, h)))
     }
     /// All of this damage is prevented, and something happens instead. (What is prevented at the same time counts together.)
     pub(super) fn averts(&mut self, n: i32, src: &View, i: Option<usize>, q: u8, combat: bool) -> bool {
@@ -285,7 +290,7 @@ impl Game {
                     let (src, it, that) = (self.view(i), hits[0].src, hits[0].q);
                     if t.cond.as_ref().is_some_and(|c| !self.cond(c, &Ctx { it, that, n, ..self.ctx(p, src) })) || t.once && self.bf[i].used >> sets::ability(&self.def(card).r.trig, k) & 1 == 1 { continue }
                     if t.once { self.bf[i].used |= 1 << sets::ability(&self.def(card).r.trig, k) }
-                    for _ in 0..1 + self.again_by(Ev::HitAny, &it, &src, p) { self.queue.push(Pending { src, ctrl: p, idx: k as u8, it, that, n, x: self.bf[i].x }) }
+                    for _ in 0..1 + self.again_by(Ev::HitAny, &it, &src, p) { self.queue.push(Pending { src, ctrl: p, idx: k as u8, it, that, n, x: /* --- named7 */ if let Some(Fx::Plunderers) = t.fx.first() { hits.iter().fold(0, |k, b| k | 1 << b.q) } else { self.bf[i].x } }) }
                 }
             }
         }

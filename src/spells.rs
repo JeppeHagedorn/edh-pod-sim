@@ -54,6 +54,8 @@ impl Game {
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         // --- named3
         self.named.third.nonart[p as usize & 7] += (v.types & ARTIFACT == 0) as i32;
+        // --- named7
+        if self.any.named { self.named.seven.casts.push((p, v)) }
         self.pl[p as usize].cast_colors |= v.colors;
         // --- staples (it was the next one)
         (self.pl[p as usize].sure_next, self.pl[p as usize].tinker) = (false, false);
@@ -235,10 +237,17 @@ impl Game {
     pub(super) fn tick_suspended(&mut self) {
         let p = self.active;
         if self.pl[p as usize].suspended.is_empty() { return }
-        let mut ready = vec![];
+        let (mut ready, mut ticked) = (vec![], vec![]);
         for (card, n) in std::mem::take(&mut self.pl[p as usize].suspended) {
             if n > 1 { self.pl[p as usize].suspended.push((card, n - 1)) } else { ready.push(card) }
+            // --- named7
+            if !self.def(card).r.ticking.is_empty() { ticked.push(card) }
         }
+        self.tick_more(p, ticked);
+        self.cast_ready(p, ready);
+    }
+    /// The last time counter of these has gone.
+    pub(super) fn cast_ready(&mut self, p: u8, ready: Vec<CardId>) {
         for card in ready {
             if self.over || !self.pl[p as usize].alive { return }
             // --- xyris

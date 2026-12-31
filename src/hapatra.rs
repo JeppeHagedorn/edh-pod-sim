@@ -308,6 +308,8 @@ impl Game {
         self.refresh();
         let (Some(i), Some(j)) = (self.idx(a), self.idx(b)) else { return };
         let (v, w) = (self.view(i), self.view(j));
+        // --- named7
+        if self.any.named { self.emit(Ev::Fights, v, v.ctrl); self.emit(Ev::Fights, w, w.ctrl) }
         self.dmg_perm(j, v.p, &v);
         if let Some(i) = self.idx(a) { self.dmg_perm(i, w.p, &w) }
     }
