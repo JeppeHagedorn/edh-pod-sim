@@ -1868,7 +1868,7 @@ impl Game {
             // --- named3, names4, late
             Num::ItGrowth => self.third_num(n, c),
             // --- named7
-            Num::Paid(_) | Num::PaidAll(_) | Num::Fallen | Num::Dealt => self.num7(n, c),
+            Num::Paid(_) | Num::PaidAll(_) | Num::Fallen | Num::FoesHurt => self.num7(n, c),
             Num::HandPower(_) | Num::Pool(_) | Num::Dungeons(_) => self.names4_num(n, c),
             Num::Kept(_) | Num::Warps | Num::ExiledOpp(_) => self.num_late(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.num_blocks(n, c),

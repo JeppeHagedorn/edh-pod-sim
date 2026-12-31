@@ -956,7 +956,7 @@ pub enum Num {
     /// "paid_all:BR": 1 if mana of each of these colours was spent on it
     PaidAll(u8),
     /// the damage that was dealt to your opponents this turn ("dealt")
-    Dealt,
+    FoesHurt,
     // --- end
 }
 impl Default for Num {
@@ -1123,7 +1123,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- late
         "warps" => Num::Warps,
         "fallen" => Num::Fallen,
-        "dealt" => Num::Dealt,
+        "dealt" => Num::FoesHurt,
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
         "devotion_white" => Num::Devotion("W".into()), "devotion_green" => Num::Devotion("G".into()), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "rock_mana" => Num::RockMana, "devotion_u" => Num::Devotion("U".into()),
         // --- end
@@ -6354,7 +6354,7 @@ fn named_by(c: &Card, words: &str) -> bool {
     if r.thumb || r.goads_all.is_some() || r.splits.is_some() || r.flash_all.is_some() || r.sours || r.stoic.is_some() || r.gain_times_if.is_some() || r.withers || r.banes.is_some() || r.untaps > 0 || r.hush_walkers || r.clings.is_some() || r.equip_for.is_some() || r.crew_for.is_some() || r.tax_life
         || r.player_shroud || r.body.is_some() || r.one_kind.is_some() || r.safe_worn || r.veils || r.ooze || !r.ticking.is_empty() || r.pool_darkens || r.blesses || r.one_way || r.spurs || r.heads || r.madness_life > 0 || r.aim_tax_if.is_some() || r.offer.as_ref().is_some_and(|o| o.prowl) || r.equip.as_ref().is_some_and(|q| q.noble) || r.trig.iter().any(|t| matches!(t.on, Ev::Shed | Ev::Fights)) || r.bends || r.besides.as_ref().is_some_and(|b| b.shielded || b.grow.is_some()) || r.other.as_ref().is_some_and(|k| k.homes.is_some() || k.flash || !k.pitches.is_empty()) || r.trig.iter().any(|t| t.on == Ev::Won) || every(r).into_iter().any(|f| matches!(f, Fx::Unfight { .. } | Fx::Flips { .. } | Fx::FaceUp { .. } | Fx::AirbendAny | Fx::BeLike | Fx::AllLike { .. } | Fx::OpenGrave { gone: true, .. } | Fx::GoadEver { .. }
             | Fx::ChainBolt { .. } | Fx::Promise | Fx::River { .. } | Fx::Plunderers | Fx::Abduct | Fx::SuspendCard { .. } | Fx::Allons { .. } | Fx::TimeTravel { .. } | Fx::GiantKind | Fx::Cannon | Fx::Quandary | Fx::Larceny | Fx::Amalgam | Fx::Negotiate | Fx::Artisan | Fx::ReplicateOwn | Fx::OmnathTop | Fx::Cloak { .. } | Fx::Calamity { .. } | Fx::LetPlay { cond: Some(_), .. }))
-        || ["Paid('", "PaidAll(", "Escaped", "Prowled(", "Dealt", "vanilla: true", "Attacked", "YouCounted", "SrcCounted", "OppSearched", "OppExceeded", "CameLast", "milled: true", "strewn: true"].iter().any(|w| words.contains(w)) { return true }
+        || ["Paid('", "PaidAll(", "Escaped", "Prowled(", "FoesHurt", "vanilla: true", "Of(Attacked", "YouCounted", "SrcCounted", "OppSearched", "OppExceeded", "CameLast", "milled: true", "strewn: true"].iter().any(|w| words.contains(w)) { return true }
     // --- named3
     r.floods || r.permits.iter().any(|k| k.gone) || r.one_block || r.crawl_if.is_some() || r.raw_own || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.one_nonartifact || r.from_home.is_some() || r.leads_tokens > 0 || r.twobrid.is_some() || r.sent || r.act.iter().any(|a| a.anyone) || r.mana.iter().any(|a| a.c == "gates") || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave
         || r.stat.iter().any(|s| s.base_num.is_some()) || ["PlayedLand", "stung: true", "singular: true", "sunk: true"].iter().any(|w| words.contains(w))

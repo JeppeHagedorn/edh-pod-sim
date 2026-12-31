@@ -64,7 +64,7 @@
   "The Kami War": 1,
   "March of Progress": 1,
   "Rile": 1,
-  "Greymond, Avacyn's Stalwart": 1,
+  "Rick, Steadfast Leader": 1,
   "Suspended Sentence": 1,
   "Szat's Will": 1,
   "Case of the Uneaten Feast": 1,
@@ -254,7 +254,7 @@
   "Instill Energy": 1,
   "Flash Photography": 1,
   "Reverse the Polarity": 1,
-  "Arvinox, the Mind Flail": 1,
+  "Mind Flayer, the Shadow": 1,
   "Cloudsteel Kirin": 1,
   "Mirror Shield": 1,
   "Clackbridge Troll": 1,
@@ -328,6 +328,38 @@
   "Phantasmal Image": 1,
   "Rest in Peace": 1,
   "Propaganda": 1,
-  "Panharmonicon": 1
+  "Panharmonicon": 1,
+  "Benevolent River Spirit": 1
+ },
+ "with": {
+  "oracle": {
+   "Benevolent River Spirit": {
+    "cost": "{U}{U}",
+    "type": "Creature — Spirit",
+    "text": "As an additional cost to cast this spell, waterbend {5}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)\nFlying, ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nWhen this creature enters, scry 2.",
+    "power": "4",
+    "toughness": "5"
+   }
+  },
+  "tokens": {},
+  "cards": {
+   "Benevolent River Spirit": {
+    "kw": "flying",
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "scry",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    "ward": "{2}",
+    "bends": true,
+    "bends_n": 5
+   }
+  }
  }
 }

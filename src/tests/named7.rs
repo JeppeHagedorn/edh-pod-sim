@@ -1841,7 +1841,7 @@ fn instill_energy_attacks_at_once() {
 #[test]
 fn arvinox_casts_what_he_took() {
     let mut t = start();
-    let a = on(&mut t, 0, "Arvinox, the Mind Flail");
+    let a = on(&mut t, 0, "Mind Flayer, the Shadow");
     assert!(perm(&t, a).types & CREATURE == 0);
     stock(&mut t, 1, &["Forest", "Krenko, Mob Boss"]);
     stock(&mut t, 2, &["Ponder", "Island"]);
@@ -2408,4 +2408,39 @@ fn quandrix_command() {
     cast(&mut t, 0, "Quandrix Command", 1);
     assert_eq!((t.0.idx(k), perm(&t, e).counters), (None, 2), "{}", log(&t));
     assert!(!can(&mut t, 0, "Quandrix Command", 4), "no spell to counter");
+}
+#[test]
+fn solstice_burns_for_nothing() {
+    let mut t = start();
+    lands(&mut t, 0, "Mountain", 2);
+    stock(&mut t, 0, &["Forest", "Lightning Bolt"]);
+    cast(&mut t, 0, "Solstice Revelations", 0);
+    assert_eq!((in_gy(&t, 0, "Lightning Bolt"), in_hand(&t, 0, "Lightning Bolt")), (1, 0), "{}", log(&t));
+}
+#[test]
+fn watery_grasp_takes_it_along() {
+    let mut t = start();
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    let a = aura(&mut t, 0, "Watery Grasp", k);
+    lands(&mut t, 0, "Island", 4);
+    on(&mut t, 0, "Skullclamp");
+    let n = t.0.pl[1].library.len();
+    use_it(&mut t, a, 0);
+    assert_eq!((t.0.idx(k), t.0.idx(a), t.0.pl[1].library.len(), in_gy(&t, 0, "Watery Grasp")), (None, None, n + 1, 1), "{}", log(&t));
+}
+#[test]
+fn an_additional_cost_is_bent() {
+    let mut t = start();
+    lands(&mut t, 0, "Island", 2);
+    let of: Vec<u32> = (0..5).map(|k| on(&mut t, 0, if k < 2 { "Skullclamp" } else { "Rat 1/1" })).collect();
+    let f = hold(&mut t, 0, "Benevolent River Spirit");
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    assert!(t.0.legal(0, Action::Cast(f, 0)));
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert!(there(&t, 0, "Benevolent River Spirit") == 1 && of.iter().all(|&x| perm(&t, x).tapped), "{}", log(&t));
+    let f = hold(&mut t, 0, "Benevolent River Spirit");
+    lands(&mut t, 0, "Island", 5);
+    assert!(!t.0.legal(0, Action::Cast(f, 0)), "five lands and the first Spirit are six of seven");
 }

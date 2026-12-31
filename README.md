@@ -306,6 +306,15 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"do": "let_play", "until": "next_turn", "any": true}        you may play what was exiled just now ("free", "ever", "turn")
 {"do": "shape", "to": "it", "strip": true, "pt": [1, 1]}     it loses all abilities and is 1/1 until end of turn
 "station": {"n": 8}, "saddle": true, "bound": ["Other Face", false], {"do": "solve"}   Spacecraft, Mounts, day and night, Cases
+{"do": "flips", "n": 5, "win": [...], "fx": [...]}           coins (X: how many were won; "until": until one is lost); "thumb": true: two for each, one ignored; {"on": "won"}
+"kicker": "{6}", "bends": true                               waterbend for the kicker (or "multikicker": "{1}": X); "bends_n": 5: with every cast
+"goads_all": "creature opp", "splits": "...", "flash_all": "..."   goaded as long as they match; your spells with split second; flash for everybody
+"offer": {"f": "Dinosaur", "cost": "{2}{R}", "prowl": true}  prowl for others; "if": "prowl:Rogue" for a card of its own
+"body": {"pt": [4, 4], "sub": "Hero", "exile": true}         it may enter as a copy of a creature card in a graveyard ({}: just so); "ooze": true: it has the abilities of all of them
+{"do": "let_play", "until": "ever", "if": "...", "tied": true}   playable whenever that holds, as long as the source is there; "one": true: one of the cards just exiled
+{"do": "suspend_card", "n": 4}, {"do": "time_travel", "n": 3}   a card from hand gets time counters; "ticking": what happens whenever a suspended card loses one
+"milled", "strewn", "vanilla", "with:Hero"                   (filters) milled this turn; put into a graveyard from elsewhere than the battlefield this turn; without abilities; and a Hero as well
+"paid:C", "paid:rock", "paid_all:BR", "dealt", "fallen"      (numbers) mana spent: colorless, from artifacts, of both colours; damage dealt to your opponents this turn; players who have lost
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
 Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 88% of the nonbasic cards of the

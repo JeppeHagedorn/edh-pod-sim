@@ -269,14 +269,14 @@ fn what_a_brought_card_needs_and_doesnt_get_is_named() {
 }
 #[test]
 fn creature_types_have_bits_for_the_decks_that_are_loaded() {
-    // a hundred types for each of two decks: one of them fits, of the second some don't; alone each is whole
-    let deck = |a: char| guest(&(0..100).map(|i| (format!("Lord {a}{i}"), serde_json::json!({ "stat": [{ "f": format!("T{a}{i} creature you other"), "p": 1, "t": 1 }] }))).collect::<serde_json::Map<_, _>>().into(), serde_json::json!({}));
+    // ninety types for each of two decks: one of them fits, of the second some don't; alone each is whole
+    let deck = |a: char| guest(&(0..90).map(|i| (format!("Lord {a}{i}"), serde_json::json!({ "stat": [{ "f": format!("T{a}{i} creature you other"), "p": 1, "t": 1 }] }))).collect::<serde_json::Map<_, _>>().into(), serde_json::json!({}));
     let (a, b) = (deck('a'), deck('b'));
     let blanks = |db: &Db| db.cards.iter().filter(|c| c.r.blank).count();
-    for d in [&a, &b] { let db = with(&[("one", d)]); assert_eq!(blanks(&db), 0); assert!((100..=128).contains(&db.sub_types.len()), "{}", db.sub_types.len()) }
+    for d in [&a, &b] { let db = with(&[("one", d)]); assert_eq!(blanks(&db), 0); assert!((90..=128).contains(&db.sub_types.len()), "{}", db.sub_types.len()) }
     let both = with(&[("one", &a), ("two", &b)]);
     assert_eq!(both.sub_types.len(), 128);
-    assert!((60..100).contains(&blanks(&both)), "{}", blanks(&both));
+    assert!((50..90).contains(&blanks(&both)), "{}", blanks(&both));
     assert!(both.cards.iter().filter(|c| c.r.blank).all(|c| c.r.note.contains("creature types")));
     // what other decks need is there in any case
     assert!(["Island", "Bear"].iter().all(|s| both.sub_bit(s) != 0));

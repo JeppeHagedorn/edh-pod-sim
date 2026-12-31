@@ -101,7 +101,7 @@ impl Game {
             Num::Paid('C') => self.named.seven.paid[0],
             Num::Paid(_) => self.named.seven.paid[1],
             Num::PaidAll(of) => self.spent_all(*of) as i32,
-            Num::Dealt => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.pl[q].dmg_turn).sum(),
+            Num::FoesHurt => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.pl[q].dmg_turn).sum(),
             _ => self.pl.iter().filter(|q| !q.alive).count() as i32,
         }
     }
