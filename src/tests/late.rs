@@ -1010,6 +1010,8 @@ fn from_a_single_graveyard() {
 fn played_from_exile() {
     let mut t = B::new();
     let s = t.put(0, "Thief of Sanity");
+    let c = t.c("Craw Wurm");
+    for _ in 0..3 { t.0.pl[1].library.push(c) }
     let g = t.0.pl[1].gy.len();
     t.hit(&[(s, 1)]);
     let e = &t.0.pl[0].exile;
@@ -1135,14 +1137,14 @@ fn one_world_only() {
 #[test]
 fn day_and_night() {
     let mut t = B::new();
-    let turn = |t: &mut B, p: u8, spells: i32| { let a = t.0.active; t.0.pl[a as usize].spells = spells; t.0.active = p; t.0.begin_turn() };
+    let turn = |t: &mut B, p: u8, spells: i32| { let a = t.0.active; t.0.pl[a as usize].cast_all = spells; t.0.active = p; t.0.begin_turn() };
     assert_eq!(t.0.sky(), 0);
     let r = t.enters(0, "Village Watch");
     assert_eq!(t.0.sky(), 1);
     turn(&mut t, 1, 1);
     assert_eq!((t.0.sky(), t.at(r).card), (1, t.c("Village Watch")));
     // (what others cast in that turn doesn't count)
-    t.0.pl[2].spells = 3;
+    t.0.pl[2].cast_all = 3;
     turn(&mut t, 2, 0);
     assert_eq!((t.0.sky(), t.pt(r)), (2, (5, 4)));
     let s = t.enters(1, "Village Watch");
@@ -1155,7 +1157,7 @@ fn day_and_night() {
 fn quiet_and_busy_turns() {
     let mut t = B::new();
     let r = t.put(0, "Scorned Villager");
-    let turn = |t: &mut B, p: u8, by: usize, spells: i32| { for q in &mut t.0.pl { q.spells = 0 } t.0.pl[by].spells = spells; t.0.active = p; t.0.begin_turn() };
+    let turn = |t: &mut B, p: u8, by: usize, spells: i32| { for q in &mut t.0.pl { q.cast_all = 0 } t.0.pl[by].cast_all = spells; t.0.active = p; t.0.begin_turn() };
     turn(&mut t, 1, 2, 1);
     assert_eq!(t.at(r).card, t.c("Scorned Villager"));
     turn(&mut t, 2, 2, 0);
@@ -1451,4 +1453,106 @@ fn the_price_knows_the_target() {
         for p in 0..2 { for c in ["Grizzly Bears", "Sol Ring", "Serra Angel"] { let k = t.put(p, c); let i = t.0.idx(k).unwrap(); (t.0.bf[i].attacking, t.0.bf[i].tapped) = (Some(1 - p), true); } }
         assert!(t.0.lone_targets(0, t.c(n), if t.0.def(t.c(n)).cost.x > 0 { 1 } else { 0 }).is_some_and(|v| !v.is_empty()), "{n}");
     }
+}
+/// An Aura that is cast onto an illusion loses it: nothing goes wrong, also when the illusion lay before the Aura.
+#[test]
+fn an_aura_onto_an_illusion() {
+    let mut t = B::new();
+    t.put(1, "Hill Giant");
+    let i = t.enters(1, "Phantasmal Image");
+    let g = t.0.bf.iter().find(|m| m.id != i).unwrap().id;
+    t.0.leave(t.0.idx(g).unwrap(), How::Exile);
+    t.0.settle();
+    t.lands(0, "Island", 4);
+    t.put(0, "Silverfur Partisan");
+    t.cast("Eaten by Piranhas", 0);
+    assert!(!t.there(i) && t.n(0, "Eaten by Piranhas") == 0);
+}
+/// What a doubler adds goes as well at the end, and attacks the same.
+#[test]
+fn mobilized_twice() {
+    let mut t = B::new();
+    let a = t.put(0, "Dalkovan Packbeasts");
+    t.put(0, "Anointed Procession");
+    t.hit(&[(a, 1)]);
+    assert_eq!(t.tokens(0, "Warrior"), 6);
+    t.my_end();
+    assert_eq!(t.tokens(0, "Warrior"), 0);
+}
+/// Both Contracts on the same creature.
+#[test]
+fn two_contracts_for_one() {
+    let mut t = B::new();
+    let g = t.put(1, "Hill Giant");
+    t.put(0, "Anointed Procession");
+    t.enters(0, "Scriv, the Obligator");
+    assert_eq!(t.0.bf.iter().filter(|m| m.attached == g && m.ctrl == 0).count(), 2);
+}
+/// Under a Rest in Peace nothing is put into a graveyard.
+#[test]
+fn no_zombies_in_peace() {
+    for (peace, n) in [(false, 2), (true, 0)] {
+        let mut t = B::new();
+        t.put(0, "Undead Alchemist");
+        if peace { t.put(2, "Rest in Peace"); }
+        let c = t.c("Hill Giant");
+        for _ in 0..2 { t.0.pl[1].library.push(c) }
+        t.0.does_for(0, &Fx::Mill { n: Num::Lit(2), who: Sel::Opps });
+        // (the Alchemist is a Zombie, but no token)
+        assert!(if peace { t.tokens(0, "Zombie") == n } else { t.tokens(0, "Zombie") >= n });
+    }
+}
+/// A flicker and a protective instant aim at it, too.
+#[test]
+fn a_flicker_aims_as_well() {
+    let mut t = B::new();
+    t.put(0, "Silverfur Partisan");
+    t.lands(0, "Plains", 1);
+    t.cast("Cloudshift", 0);
+    assert_eq!(t.tokens(0, "Wolf"), 1);
+}
+/// Adventures, not every card with two faces.
+#[test]
+fn who_has_an_adventure() {
+    for (c, up) in [("Decadent Dragon", 1), ("Birgi, God of Storytelling", 0)] {
+        let mut t = B::new();
+        t.put(0, "Mysterious Pathlighter");
+        let g = t.enters(0, c);
+        assert_eq!(t.at(g).counters, up, "{c}");
+    }
+}
+/// The cheaper equip cost of a legendary creature is reduced as well.
+#[test]
+fn every_equip_cost_is_less() {
+    for (lands, ok) in [(1, false), (2, true)] {
+        let mut t = B::new();
+        let (e, l) = (t.put(0, "Blackblade Reforged"), t.put(0, "Isamaru, Hound of Konda"));
+        t.put(0, "Bureau Headmaster");
+        t.lands(0, "Plains", lands);
+        t.0.phase = Phase::Main1;
+        assert_eq!(t.0.legal(0, Action::Equip(e, l)), ok);
+    }
+}
+/// A copy of a permanent spell isn't created: no doubler adds to it.
+#[test]
+fn a_copied_spell_is_not_doubled() {
+    let mut t = B::new();
+    t.put(0, "Anointed Procession");
+    t.lands(0, "Mountain", 7);
+    t.0.phase = Phase::Main1;
+    t.cast("Lightning Bolt", 0);
+    t.cast("Stormscale Scion", 0);
+    assert_eq!(t.n(0, "Stormscale Scion"), 2);
+}
+/// The spells of the last turn are all spells, creatures as well.
+#[test]
+fn a_creature_is_a_spell() {
+    let mut t = B::new();
+    t.enters(0, "Village Watch");
+    t.lands(0, "Forest", 2);
+    t.0.phase = Phase::Main1;
+    t.cast("Grizzly Bears", 0);
+    t.0.active = 1;
+    t.0.begin_turn();
+    assert_eq!(t.0.sky(), 1);
 }

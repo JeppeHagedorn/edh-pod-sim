@@ -237,6 +237,8 @@ impl Game {
     pub(super) fn paradigms(&mut self, p: u8) {
         for card in self.pl[p as usize].paradigm.clone() {
             if self.over || !self.pl[p as usize].alive { return }
+            // --- late (without a target it can't be cast)
+            if self.def(card).r.needs.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(card, p)))) { continue }
             let go = |g: &mut Game, k: usize| if k == 0 {
                 say!(g, "  casts a copy of {}", g.def(card).name);
                 g.cast_free(p, card, p, After::Nowhere, false, false)

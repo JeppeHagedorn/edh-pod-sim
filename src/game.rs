@@ -3682,6 +3682,8 @@ impl Game {
                 say!(self, "    {} copies {}", def.name, self.def(copy).name);
                 def = self.def(copy);
                 (m.types, m.tapped) = (def.types, m.tapped || def.r.tapped);
+                // --- late (what was cast as a prototype is copied in that size)
+                if let Some(b) = def.r.prototype { if self.bf.iter().any(|o| o.card == copy && o.imprint.is_some_and(|k| k.0 == b)) && self.bf.iter().all(|o| o.card != copy || o.imprint.is_some()) { m.imprint = Some((b, 0)) } }
             }
         }
         if let (1, Some(b)) = (x, def.r.prototype) { m.imprint = Some((b, 0)) }
@@ -3729,13 +3731,20 @@ impl Game {
         // --- blocks
         if self.any.grows { self.bf[i].counters = if self.bf[i].counters < 0 { -self.swelled(i, -self.bf[i].counters, false) } else { self.grown(i, self.bf[i].counters) } }
         if def.types & LAND == 0 { self.pl[ctrl as usize].entered += 1 }
-        if !def.r.chapters.is_empty() { self.bf[i].charge = self.swelled(i, x.max(1), false) }
+        if !def.r.chapters.is_empty() {
+            // --- late (read ahead, also for one that wasn't cast: the pilot begins at the beginning)
+            let most = def.r.chapters.len() as i32;
+            let x = if x == 0 && !def.r.in_order && most > 1 && self.is_human(ctrl) { 1 + self.choose_number(ctrl, "Begin with which chapter?", Some(card), &(1..=most).collect::<Vec<_>>(), |_| 0) as i32 } else { x };
+            self.bf[i].charge = self.swelled(i, x.max(1), false)
+        }
         if let Some(q) = def.r.equip.as_ref().filter(|q| q.aura.is_some() && !q.grave) {
-            let on = match self.aura_to.take() { None => self.aim_aura(ctrl, card, q, id), Some(t) => self.idx(t).filter(|&j| self.wearable(q, j, ctrl)) };
+            // --- late (a second Role or Contract by a doubler goes onto the same creature; an illusion that is gone moves the others up)
+            let cast = self.bf[i].was_cast;
+            let on = match self.aura_to.take().or(self.late.dressing) { None => self.aim_aura(ctrl, card, q, id), Some(t) => self.idx(t).filter(|&j| self.wearable(q, j, ctrl)) };
             // --- named (an Aura that is cast aims at it: an illusion is gone before that)
-            let on = if self.any.named && self.bf[i].was_cast { on.filter(|&j| !self.shatters(j)) } else { on };
+            let on = if self.any.named && cast { on.filter(|&j| !self.shatters(j)) } else { on };
             // --- late
-            let on = if (self.any.tells || self.any.late) && self.bf[i].was_cast { on.and_then(|j| self.touched(j, ctrl, 2)) } else { on };
+            let on = if (self.any.tells || self.any.late) && cast { on.and_then(|j| self.touched(j, ctrl, 2)) } else { on };
             let Some(i) = self.idx(id) else { return id };
             match on {
                 Some(j) => {
@@ -5006,6 +5015,8 @@ impl Game {
         if self.def(card).types & PERMANENT != 0 { return self.protect_aura(q, card, id) }
         self.to_gy(q, card);
         if !r.veil.is_empty() { self.pl[q as usize].veiled = true; return }
+        // --- late
+        if (self.any.tells || self.any.late) && !r.protect_all && !r.protect_perms { if let Some(i) = self.idx(id) { if self.touched(i, q, 1).is_none() { return } } }
         if let Some(i) = self.idx(id) {
             self.bf[i].lend(r.protect.0, false);
             if r.protect_counters > 0 { self.add_counters(i, r.protect_counters) }
@@ -6886,6 +6897,8 @@ impl Game {
                 if !(self.active == p && self.phase != Phase::Combat && self.stack.is_empty()) && self.only_sorcery_timing(p) { return false }
                 // --- names3
                 if let (From::Gy(_), Some(k)) = (f, &d.r.gy_price) { if !self.way(p, card, f, x).is_some_and(|w| w.rule.is_some()) && !self.can_meet(p, k, &View { id: 0, ..self.view_from(card, p, f) }) { return false } }
+                // --- late (a mode of a spree has to have its target; the pilot sees that it does nothing)
+                if !d.r.spree.is_empty() && self.is_human(p) && x > 0 && x < 1 << d.r.spree.len() { let c = self.ctx(p, self.card_view(card, p)); if d.r.spree.iter().enumerate().any(|(k, m)| x >> k & 1 == 1 && self.dead_mode(p, &m.fx, &c)) { return false } }
                 if d.r.needs.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(card, p)))) { return false }
                 let jump = matches!(f, From::Gy(_)) && self.pl[p as usize].jump.contains(&card);
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32 - jump as i32;
@@ -6944,11 +6957,16 @@ impl Game {
     }
     /// Reconfigure: with mana, or with energy if the mana isn't there.
     fn equip_cost(&self, p: u8, q: &Equip, t: u32) -> Cost {
+        let k = self.equip_price(p, q, t);
+        // --- tally (an ability of the Equipment)
+        if self.any.tally && q.reconfigure.is_none() { if let Some(i) = self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q))) { return self.thrift_of(&self.view(i), k, true) } }
+        k
+    }
+    fn equip_price(&self, p: u8, q: &Equip, t: u32) -> Cost {
         // --- late
         if let (Some(n), Some(i), Some(j)) = (&q.less, self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q))), self.idx(t)) {
             let n = self.num(n, &Ctx { it: self.view(j), ..self.ctx(p, self.view(i)) });
-            let k = Cost { g: (q.cost.g as i32 - n.max(0)).max(0) as u8, ..q.cost };
-            return if self.any.tally { self.thrift_of(&self.view(i), k, true) } else { k };
+            return Cost { g: (q.cost.g as i32 - n.max(0)).max(0) as u8, ..q.cost };
         }
         // --- names3
         if self.any.named && t != 0 && !(self.any.arms && self.equips_free(p)) { if let Some(k) = self.equip_named(p, q, t) { return k } }
@@ -6961,8 +6979,6 @@ impl Game {
         // --- xyris and ivy
         let less = if self.any.ivy { self.strong_backs(p, t) } else { 0 };
         if less > 0 { return Cost { g: (q.cost.g as i32 - less).max(0) as u8, ..q.cost } }
-        // --- tally (an ability of the Equipment)
-        if let (true, Some(i)) = (self.any.tally && q.reconfigure.is_none(), self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q)))) { return self.thrift_of(&self.view(i), q.cost, true) }
         q.reconfigure.filter(|_| !self.can_pay(p, &q.cost, None, 0)).unwrap_or(q.cost)
     }
     pub fn act_cost(&self, p: u8, a: &Act, v: View, x: i32) -> Cost {

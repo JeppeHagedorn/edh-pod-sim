@@ -261,8 +261,10 @@ impl Game {
                 // (a trigger for the whole attack doesn't say whom: the player "it" attacks)
                 let whom = Some(c.that).filter(|&q| q != me).or_else(|| self.idx(c.it.id).and_then(|i| self.bf[i].attacking)).filter(|&q| q != me && self.pl[q as usize].alive);
                 for _ in 0..n {
-                    let id = self.enter(self.db.index[name], me, me, 0, !*awake, false, whom);
-                    if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].at) = (*until, at) }
+                    let from = self.next_id;
+                    self.enter(self.db.index[name], me, me, 0, !*awake, false, whom);
+                    // (and what a doubler adds)
+                    for m in self.bf.iter_mut().filter(|m| m.id >= from && m.ctrl == me) { (m.until, m.at) = (*until, at) }
                 }
             }
             Fx::CopyAttacker => {

@@ -770,17 +770,19 @@ impl Game {
     /// is asked about every mode as before: one that does nothing is seldom its best.
     pub(crate) fn dead_modes(&self, p: u8, of: &[Vec<Fx>], c: &Ctx) -> u32 {
         if !self.is_human(p) { return 0 }
+        let out = of.iter().enumerate().filter(|x| self.dead_mode(p, x.1, c)).fold(0, |a, (k, _)| a | 1 << k);
+        if out + 1 == 1 << of.len() { 0 } else { out }
+    }
+    pub(crate) fn dead_mode(&self, p: u8, fx: &[Fx], c: &Ctx) -> bool {
         // (a number that is only known as it happens decides: not looked at)
         let told = |f: &Filter| f.0.iter().all(|f| f.more.as_ref().is_none_or(|m| m.by.is_empty()));
-        let dead = |fx: &Vec<Fx>| match fx.first() {
+        match fx.first() {
             Some(Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Aim { f, may: false, .. } | Fx::AimTrick { f, may: false, .. } | Fx::FightIt { f, may: false, .. }) => told(f) && self.targets_of(f, p, c).is_empty(),
             // --- moves
             Some(Fx::Portion { f, may: false, .. } | Fx::Control { to: Sel::Target(f), may: false, .. }) => told(f) && !(0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, c.src.id)),
             _ if self.nothing_lies(fx, p) => true,
             _ => false,
-        };
-        let out = of.iter().enumerate().filter(|x| dead(x.1)).fold(0, |a, (k, _)| a | 1 << k);
-        if out + 1 == 1 << of.len() { 0 } else { out }
+        }
     }
     /// `try_each` for whoever decides: the pilot tries every option on a copy, a person is asked (`show`: option k in the
     /// words of the page) and has what the pilot would do as the hint.

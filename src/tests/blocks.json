@@ -3271,6 +3271,70 @@
    "cost": "{3}{B}",
    "type": "Sorcery",
    "text": "This spell costs {3} less to cast if it targets a white creature.\nTarget creature gets -4/-4 until end of turn."
+  },
+  "Silverfur Partisan": {
+   "cost": "{2}{G}",
+   "type": "Creature — Wolf Warrior",
+   "power": "2",
+   "toughness": "2",
+   "text": "Trample\nWhenever a Wolf or Werewolf you control becomes the target of an instant or sorcery spell, create a 2/2 green Wolf creature token."
+  },
+  "Eaten by Piranhas": {
+   "cost": "{1}{U}",
+   "type": "Enchantment — Aura",
+   "text": "Flash\nEnchant creature\nEnchanted creature loses all abilities and is a black Skeleton creature with base power and toughness 1/1. (It loses all other card types and creature types.)"
+  },
+  "Dalkovan Packbeasts": {
+   "cost": "{2}{W}",
+   "type": "Creature — Ox",
+   "power": "0",
+   "toughness": "4",
+   "text": "Vigilance\nMobilize 3 (Whenever this creature attacks, create three tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)"
+  },
+  "Anointed Procession": {
+   "cost": "{3}{W}",
+   "type": "Enchantment",
+   "text": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead."
+  },
+  "Scriv, the Obligator": {
+   "cost": "{2}{W}{B}",
+   "type": "Legendary Creature — Inkling Bird",
+   "power": "2",
+   "toughness": "3",
+   "text": "Flying, deathtouch\nWhenever Scriv enters or attacks, create a white Aura enchantment token named Contract attached to target creature an opponent controls. The token has enchant creature and \"Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents. Otherwise, its controller loses 2 life.\""
+  },
+  "Undead Alchemist": {
+   "cost": "{3}{U}",
+   "type": "Creature — Zombie",
+   "power": "4",
+   "toughness": "2",
+   "text": "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards.\nWhenever a creature card is put into an opponent's graveyard from their library, exile that card and create a 2/2 black Zombie creature token."
+  },
+  "Decadent Dragon": {
+   "cost": "{2}{R}{R}",
+   "type": "Creature — Dragon",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying, trample\nWhenever Decadent Dragon attacks, create a Treasure token."
+  },
+  "Mysterious Pathlighter": {
+   "cost": "{2}{W}",
+   "type": "Creature — Faerie",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nEach creature you control that has an Adventure enters with an additional +1/+1 counter on it. (It doesn't need to have gone on the adventure first.)"
+  },
+  "Blackblade Reforged": {
+   "cost": "{2}",
+   "type": "Legendary Artifact — Equipment",
+   "text": "Equipped creature gets +1/+1 for each land you control.\nEquip legendary creature {3}\nEquip {7}"
+  },
+  "Stormscale Scion": {
+   "cost": "{4}{R}{R}",
+   "type": "Creature — Dragon",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nOther Dragons you control get +1/+1.\nStorm (When you cast this spell, copy it for each spell cast before it this turn. Copies become tokens.)"
   }
  },
  "tokens": {
@@ -4248,6 +4312,76 @@
     2
    ],
    "colors": "WR"
+  },
+  "Contract": {
+   "type": "Enchantment — Aura",
+   "colors": "W",
+   "trig": [
+    {
+     "on": "attack",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "if",
+       "c": "it_is attacking at_opp",
+       "then": [
+        {
+         "do": "pump",
+         "p": 2,
+         "to": "it"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "not it_is attacking at_opp",
+       "then": [
+        {
+         "do": "lose_life",
+         "n": 2,
+         "who": "its_controller"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "helps": true,
+    "mine": true
+   }
+  },
+  "Expensive Taste": {
+   "type": "Instant",
+   "spell": [
+    {
+     "do": "track",
+     "to": "exile",
+     "fx": [
+      {
+       "do": "target_player",
+       "opp": true,
+       "fx": [
+        {
+         "do": "move",
+         "from": "library",
+         "top": 2,
+         "every": true,
+         "whose": "that_player",
+         "to": "exile"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "do": "let_play",
+     "until": "ever"
+    }
+   ],
+   "colors": "B"
   }
  },
  "cards": {
@@ -15678,6 +15812,180 @@
      "n": 3
     }
    ]
+  },
+  "Silverfur Partisan": {
+   "trig": [
+    {
+     "on": "touched",
+     "f": "Wolf you | Werewolf you",
+     "if": "amount >= 1 and amount <= 1",
+     "do": [
+      {
+       "do": "token",
+       "name": "Wolf 2/2"
+      }
+     ]
+    }
+   ]
+  },
+  "Eaten by Piranhas": {
+   "note": "it stays an artifact or a land besides, if it is one; it keeps its colour",
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "blank": true,
+    "base": [
+     1,
+     1
+    ],
+    "sub": "Skeleton",
+    "still": true
+   },
+   "value": 0
+  },
+  "Dalkovan Packbeasts": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "attacking_token",
+       "name": "Warrior 1/1",
+       "n": 3,
+       "until": "sacrifice"
+      }
+     ]
+    }
+   ]
+  },
+  "Anointed Procession": {
+   "token_times": 2,
+   "value": 4.0
+  },
+  "Scriv, the Obligator": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature opp",
+       "fx": [
+        {
+         "do": "dress",
+         "name": "Contract",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature opp",
+       "fx": [
+        {
+         "do": "dress",
+         "name": "Contract",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Undead Alchemist": {
+   "trig": [
+    {
+     "on": "sunk",
+     "f": "creature",
+     "if": "not that_is_you",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "card": "it",
+       "to": "exile"
+      },
+      {
+       "do": "token",
+       "name": "Zombie 2/2"
+      }
+     ]
+    }
+   ],
+   "damage": [
+    {
+     "who": "players",
+     "by": "creature Zombie you",
+     "combat": true,
+     "do": [
+      {
+       "do": "mill",
+       "n": "amount",
+       "who": "that_player"
+      }
+     ]
+    }
+   ],
+   "value": 4.5
+  },
+  "Decadent Dragon": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure"
+      }
+     ]
+    }
+   ],
+   "adventure_half": [
+    "Expensive Taste",
+    "{2}{B}"
+   ]
+  },
+  "Mysterious Pathlighter": {
+   "enter_with": {
+    "f": "creature you adventure",
+    "n": 1
+   }
+  },
+  "Blackblade Reforged": {
+   "equip": {
+    "cost": "{7}",
+    "legend": "{3}",
+    "p": "#land you",
+    "t": "#land you"
+   }
+  },
+  "Stormscale Scion": {
+   "trig": [
+    {
+     "on": "cast_self",
+     "do": [
+      {
+       "do": "copy_times",
+       "n": "stormed"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "Dragon other you",
+     "p": 1,
+     "t": 1
+    }
+   ]
   }
  },
  "deck": {
@@ -15723,6 +16031,9 @@
    "Opt": 1,
    "Ghalta, Primal Hunger": 1,
    "Lightning Bolt": 1,
+   "Phantasmal Image": 1,
+   "Rest in Peace": 1,
+   "Birgi, God of Storytelling": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -16258,7 +16569,17 @@
    "Ride's End": 1,
    "Swampsnare Trap": 1,
    "Torch Breath": 1,
-   "Whack": 1
+   "Whack": 1,
+   "Silverfur Partisan": 1,
+   "Eaten by Piranhas": 1,
+   "Dalkovan Packbeasts": 1,
+   "Anointed Procession": 1,
+   "Scriv, the Obligator": 1,
+   "Undead Alchemist": 1,
+   "Decadent Dragon": 1,
+   "Mysterious Pathlighter": 1,
+   "Blackblade Reforged": 1,
+   "Stormscale Scion": 1
   }
  }
 }

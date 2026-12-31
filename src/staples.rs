@@ -2642,7 +2642,8 @@ impl Game {
                 if self.any.named && !self.named.several && self.copies_more(me) > 0 { return self.spell_copies(me, card, x, 1) }
                 say!(self, "    {} copies {}: a token", self.name(me), self.def(card).name);
                 self.token_copy = Some(None);
-                self.enter(card, me, me, x, false, false, None);
+                // (608.3f: it becomes a token and isn't created: nothing doubles it)
+                self.enter_as(card, me, me, x, false, false, None, false);
             }
             Fx::NextImprovise => self.pl[me as usize].tinker = true,
             Fx::Shuffle => self.shuffle_library(me),
@@ -2896,10 +2897,12 @@ impl Game {
     pub(super) fn sinks(&mut self, q: u8, card: CardId) {
         let Some(k) = self.court.popped.iter().rposition(|&x| x == (q, card)) else { return };
         self.court.popped.remove(k);
-        self.pl[q as usize].sunk.push(card);
+        // (not what goes into exile instead)
+        let lies = self.law & NO_GRAVEYARD == 0 && !self.named.cellar.contains(&q) && !self.voids(q) && !(self.any.named && self.devourer(q, q).is_some());
+        if lies { self.pl[q as usize].sunk.push(card) }
         self.court.milled += (self.court.milling && self.def(card).types & LAND == 0) as i32;
         // --- events
-        if self.any.events { let v = self.plain_view(card, q); self.emit(Ev::Sunk, v, q) }
+        if self.any.events && lies { let v = self.plain_view(card, q); self.emit(Ev::Sunk, v, q) }
     }
     /// This effect mills. Its wording says so where the engine has one effect for "mill" and for "reveal ... the rest into your graveyard".
     pub(super) fn begin_mill(&mut self, fx: &Fx, card: CardId) -> bool {

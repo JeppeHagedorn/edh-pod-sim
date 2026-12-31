@@ -8,6 +8,8 @@ use crate::say;
 pub(crate) struct State {
     /// a permanent spell cast for its sneak cost resolves: whom the attacker that went back to hand had attacked
     pub(super) sneaks: Option<(u8, u32)>,
+    /// the creature that the Auras being created now go onto (`Fx::Dress`)
+    pub(super) dressing: Option<u32>,
     /// permanents that have become a target this turn (`Rules::first_aim`) / tapped by an effect of a player's, before the triggers look
     pub(super) aimed: Vec<u32>,
     pub(super) tapped: Vec<(u32, u8)>,
@@ -211,7 +213,7 @@ impl Game {
     /// A new turn.
     pub(super) fn late_turn(&mut self) {
         let last = self.late.last;
-        self.late.casts = (self.pl[last as usize].spells, self.pl.iter().map(|q| q.spells).max().unwrap_or(0));
+        self.late.casts = (self.pl[last as usize].cast_all, self.pl.iter().map(|q| q.cast_all).max().unwrap_or(0));
         self.late.last = self.active;
         if self.late.sky != 0 { self.dusk_or_dawn() } self.late.aimed.clear(); self.late.tapped.clear(); self.late.wounds.clear(); self.late.crews.clear(); self.late.warped = false }
     // ---- numbers and filters
@@ -291,7 +293,8 @@ impl Game {
             L::KinIt => self.now.is_some_and(|n| self.akin_to(v, &at(n.2.id).map_or(n.2, |m| self.view(self.idx(m.id).unwrap())))),
             L::KinSrc => at(me_id).is_some_and(|m| self.akin_to(v, &self.view(self.idx(m.id).unwrap()))),
             L::Flashback => { let r = &self.def(v.card).r; r.flashback.is_some() || r.flashback_tap.is_some() }
-            L::Adventure => self.def(v.card).r.adventure_half.is_some(),
+            // (the other side of a modal double-faced card is no Adventure)
+            L::Adventure => { let d = self.def(v.card); !d.r.half_mode && d.half.is_some_and(|h| self.def(h).types & PERMANENT == 0) }
             L::BasicType => ["Plains", "Island", "Swamp", "Mountain", "Forest"].iter().any(|t| self.def(v.card).kind_of(t)),
             L::WoundedBySrc => self.late.wounds.contains(&(me_id, v.id)),
             L::WoundedByBearer => at(me_id).is_some_and(|m| m.attached != 0 && self.late.wounds.contains(&(m.attached, v.id))),
