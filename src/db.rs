@@ -6724,16 +6724,17 @@ impl Db {
             files.push((s.clone(), d));
         }
         // parse every rule first: filters intern the subtypes that matter
-        let mut rules: HashMap<String, Rules> = HashMap::new();
+        // (in boxes: a `Rules` is large, and the maps move what they hold)
+        let mut rules: HashMap<String, Box<Rules>> = HashMap::new();
         // (only the cards of these decks: what others ask for needs no bit)
         SUBS.with_borrow_mut(|v| v.clear());
         for (n, v) in map.cards.iter().filter(|(n, _)| files.iter().any(|(_, d)| d.cards.contains_key(*n) || d.commander == **n || d.partner.as_ref() == Some(n))) {
-            rules.insert(n.clone(), read_rules(v.clone()).map_err(|e| format!("{n}: {e}"))?);
+            rules.insert(n.clone(), Box::new(read_rules(v.clone()).map_err(|e| format!("{n}: {e}"))?));
         }
-        let mut tokens: BTreeMap<String, (TokenDef, Rules)> = BTreeMap::new();
+        let mut tokens: BTreeMap<String, (TokenDef, Box<Rules>)> = BTreeMap::new();
         for (n, t) in map.tokens {
             let r = read_rules(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
-            tokens.insert(n, (t, r));
+            tokens.insert(n, (t, Box::new(r)));
         }
         let map_tokens: std::collections::HashSet<String> = tokens.keys().cloned().collect();
         // ("the chosen type" of a deck, which no filter needs to name, and what the engine itself asks for)
@@ -6749,7 +6750,7 @@ impl Db {
                 if tokens.contains_key(&n) { continue }
                 let Ok(r) = try_subs(|| read_rules(serde_json::Value::Object(t.r.clone()))) else { continue };
                 guests.push(n.clone());
-                tokens.insert(n, (t, r));
+                tokens.insert(n, (t, Box::new(r)));
             }
             for (n, v) in w.cards { if !map.cards.contains_key(&n) { theirs.push((n, v)) } }
         }
@@ -6762,12 +6763,13 @@ impl Db {
         for (n, v) in theirs {
             if rules.contains_key(&n) { continue }
             let r = try_subs(|| read_rules(v).and_then(|r| lacks(&r, &|n| tokens.contains_key(n)).map_or(Ok(r), Err)));
-            rules.insert(n, r.unwrap_or_else(|e| Rules { blank: true, note: e, ..Default::default() }));
+            rules.insert(n, Box::new(r.unwrap_or_else(|e| Rules { blank: true, note: e, ..Default::default() })));
         }
         let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), sub_types: vec![], decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], floor: Any::default(), island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains"), plains: sub_bit("Plains"), mountain: sub_bit("Mountain"), human: sub_bit("Human"), golem: sub_bit("Golem") };
+        db.cards.reserve(tokens.len() + files.iter().map(|(_, d)| d.cards.len() + 2).sum::<usize>());
         for (n, (t, r)) in &tokens {
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
-            db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r.clone(), true);
+            db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, (**r).clone(), true);
         }
         // By name: choices among equals go by the card's number, and a game must be the same whatever other decks are loaded, in whatever order.
         let mut names: Vec<(&String, &String)> = files.iter().flat_map(|(slug, d)| d.cards.keys().chain([&d.commander]).chain(&d.partner).map(move |n| (n, slug))).collect();
@@ -6780,7 +6782,7 @@ impl Db {
             let cost: Cost = o.cost.clone().try_into()?;
             let pt = |s: &Option<String>| s.as_deref().and_then(|x| x.parse().ok()).unwrap_or(0);
             let vanilla = o.text.is_empty() || basic(&o.ty);
-            let mut r = rules.get(name).cloned();
+            let mut r = rules.get(name).map(|r| (**r).clone());
             if r.is_none() && !vanilla {
                 db.unmapped.push(format!("{slug}: {name}"));
             }

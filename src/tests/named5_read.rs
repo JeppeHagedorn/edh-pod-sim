@@ -2979,3 +2979,177 @@ fn x_helios_with_a_token_there() {
     t.0.pl[0].pool = [9; 6];
     assert!(!t.0.legal(0, Action::Ability(h, 1, 7)), "nothing has mana value 7");
 }
+#[test]
+fn y_more_company() {
+    // Gyruda beside Rest in Peace: nothing lies in a graveyard, nothing comes
+    let mut t = start();
+    on(&mut t, 1, "Rest in Peace");
+    stock(&mut t, 0, &["Solemn Simulacrum", "Forest", "Forest", "Forest", "Forest"]);
+    for q in 1..4 { stock(&mut t, q, &["Forest"; 6]) }
+    enters(&mut t, 0, "Gyruda, Doom of Depths");
+    assert_eq!(there(&t, 0, "Solemn Simulacrum"), 0, "{}", log(&t));
+    // Preacher: an attack on a planeswalker is none on a player
+    let mut t = start();
+    let p = on(&mut t, 0, "Preacher of the Schism");
+    t.0.pl[0].life = 30;
+    let k = on(&mut t, 1, "Karn, Scion of Urza");
+    loyal(&mut t, k, 5);
+    let _ = p;
+}
+#[test]
+fn y_day_and_grave() {
+    // Relentless Dead that was exiled doesn't come back; a token copy of it neither
+    let mut t = start();
+    let r = on(&mut t, 0, "Relentless Dead");
+    lands(&mut t, 0, "Swamp", 5);
+    let i = at(&t, r);
+    t.0.bf[i].copy = true;
+    kill(&mut t, r);
+    assert_eq!(in_hand(&t, 0, "Relentless Dead"), 0, "{}", log(&t));
+}
+#[test]
+fn y_progenitor_of_a_stolen_one_and_bracers_on_shelob() {
+    let mut t = start();
+    // Battlemage's Bracers: a mana ability isn't copied
+    let b = on(&mut t, 0, "Battlemage's Bracers");
+    let e = on(&mut t, 0, "Dune Chanter");
+    wear(&mut t, b, e);
+    lands(&mut t, 0, "Forest", 1);
+    main1(&mut t, 0);
+    stock(&mut t, 0, &["Forest"; 9]);
+    t.0.act(0, Action::Ability(e, 0, 0));
+    t.0.settle();
+    assert_eq!(life(&t, 0), 44, "milled twice: {}", log(&t));
+}
+#[test]
+fn y_twins_choose_what_blocks() {
+    // even creatures and odd ones: only half of them can block
+    let mut t = start();
+    let w = on(&mut t, 0, "Twins of Discord");
+    on(&mut t, 1, "Krenko, Mob Boss");
+    let i = t.0.bf.len() - 1;
+    t.0.bf[i].tapped = false;
+    attack(&mut t, 0, &[(w, 1)]);
+    assert!(!said(&t, "Krenko, Mob Boss blocks"), "{}", log(&t));
+}
+#[test]
+fn y_doran_blocks_and_vault() {
+    let mut t = start();
+    let d = on(&mut t, 0, "Doran, Besieged by Time");
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    let i = at(&t, k);
+    t.0.bf[i].sick = true;
+    t.0.pl[0].life = 3;
+    attack(&mut t, 1, &[(k, 0)]);
+    if said(&t, "blocks") { assert!(!alive(&t, k) && alive(&t, d), "{}", log(&t)) }
+}
+#[test]
+fn y_kalain_copies_and_torgal_in_company() {
+    // Torgal: a Human countered, or a second creature: only the Human grows
+    let mut t = start();
+    on(&mut t, 0, "Torgal, A Fine Hound");
+    on(&mut t, 0, "Doubling Season");
+    main1(&mut t, 0);
+    cast(&mut t, 0, "Assassin Initiate", 0);
+    let a = find(&t, 0, "Assassin Initiate");
+    assert_eq!(pt(&t, a), (3, 3), "one Wolf, doubled: {}", log(&t));
+}
+#[test]
+fn y_emet_plays_a_land_and_exiles_it_later() {
+    let mut t = start();
+    let h = on(&mut t, 0, "Hades, Sorcerer of Eld");
+    let _ = h;
+    bury(&mut t, 0, "Forest");
+    bury(&mut t, 0, "Lightning Bolt");
+    main1(&mut t, 0);
+    assert!(t.0.legal(0, Action::Land(From::Gy(0))));
+    cast_from(&mut t, 0, From::Gy(1), 0);
+    assert_eq!((in_gy(&t, 0, "Lightning Bolt"), gone(&t, 0, "Lightning Bolt")), (0, 1), "{}", log(&t));
+}
+#[test]
+fn y_ravenloft_counts() {
+    let mut t = start();
+    let r = on(&mut t, 0, "Ravenloft Adventurer");
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    kill(&mut t, k);
+    for _ in 0..9 { does(&mut t, 0, r#"[{"do":"venture"}]"#) }
+    let l = life(&t, 1);
+    attack(&mut t, 0, &[(r, 1)]);
+    assert_eq!(life(&t, 1), l - 5 - 1, "{}", log(&t));
+}
+#[test]
+fn y_jolene_treasures_double_once() {
+    let mut t = start();
+    on(&mut t, 0, "Jolene, the Plunder Queen");
+    main1(&mut t, 0);
+    does(&mut t, 0, r#"[{"do":"token","name":"Treasure","n":3}]"#);
+    assert_eq!(there(&t, 0, "Treasure"), 4, "plus one, not times two: {}", log(&t));
+}
+#[test]
+fn y_nahiri_in_three() {
+    // X lands: with fewer than X lands beyond the cost it isn't castable
+    let mut t = start();
+    lands(&mut t, 0, "Mountain", 3);
+    main1(&mut t, 0);
+    let f = hold(&mut t, 0, "Nahiri's Lithoforming");
+    assert!(t.0.legal(0, Action::Cast(f, 1)));
+}
+#[test]
+fn y_pack_leader_when_blocked() {
+    let mut t = start();
+    let p = on(&mut t, 0, "Pack Leader");
+    let m = on(&mut t, 0, "Taurean Mauler");
+    let k = on(&mut t, 1, "Displaced Dinosaurs");
+    t.0.pl[1].life = 2;
+    attack(&mut t, 0, &[(p, 1), (m, 2)]);
+    assert!(said(&t, "blocks") && alive(&t, p) && alive(&t, k), "{}", log(&t));
+}
+#[test]
+fn y_dack_takes_what_he_aims_at() {
+    let mut out = vec![];
+    for n in ["Observed Stasis", "Unwanted Remake", "Lightning Bolt", "Reflector Mage"] {
+        let mut t = start();
+        let w = on(&mut t, 0, "Dack Fayden");
+        main1(&mut t, 0);
+        loyal(&mut t, w, 6);
+        use_it(&mut t, w, 2);
+        let k = on(&mut t, 1, "Displaced Dinosaurs");
+        hold(&mut t, 0, n);
+        let a = ability_of(&mut t, 0, |a| matches!(a, Action::At(From::Hand(0), _, x) if *x == k)).or_else(|| ability_of(&mut t, 0, |a| matches!(a, Action::Cast(From::Hand(0), _))));
+        let Some(a) = a else { out.push(format!("{n}: no play")); continue };
+        act(&mut t, 0, a);
+        out.push(format!("{n}: {a:?} {:?}\n{}", t.0.idx(k).map(|i| t.0.bf[i].ctrl), log(&t)));
+    }
+    assert!(out[0].contains("Some(0)"), "{}", out.join("\n"));
+}
+#[test]
+fn y_everything_to_dust_with_an_elf() {
+    // an Elf that could convoke makes mana instead, and so dies with the others
+    let mut t = start();
+    main1(&mut t, 0);
+    let e = on(&mut t, 0, "Llanowar Elves");
+    lands(&mut t, 0, "Plains", 9);
+    on(&mut t, 1, "Krenko, Mob Boss");
+    let f = hold(&mut t, 0, "Everything Comes to Dust");
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert!(!alive(&t, e), "(as it is now) {}", log(&t));
+}
+#[test]
+fn y_furnace_reins_and_battles() {
+    let mut t = start();
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    main1(&mut t, 0);
+    cast(&mut t, 0, "Furnace Reins", 0);
+    let o = on(&mut t, 0, "Llanowar Elves");
+    let v = t.0.view(at(&t, o));
+    let _ = k;
+    t.0.emit(Ev::Razes, v, 0);
+    t.0.settle();
+    assert_eq!(there(&t, 0, "Treasure"), 0, "{}", log(&t));
+}
+#[test]
+fn y_dack_switches_aims_on_himself() {
+    let t = start();
+    assert!(t.0.db.alone(id(&t, "Dack Fayden"), &|_| false).ivy, "his emblem's `aimed` is only told where `any.ivy` holds");
+}

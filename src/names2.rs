@@ -110,7 +110,9 @@ impl Game {
     }
     /// What waits for the next instant or sorcery is worth something to a player who holds one that can be paid for.
     pub(crate) fn echo_value(&self, p: u8) -> f32 {
-        let n: i32 = self.named.echoes.iter().filter(|e| e.0 == p).map(|e| e.1.min(4)).sum();
+        let mut n: i32 = self.named.echoes.iter().filter(|e| e.0 == p).map(|e| e.1.min(4)).sum();
+        // --- named5 (a rule for the turn that copies every such spell: Bonus Round)
+        n += self.pl[p as usize].rules.iter().filter(|r| self.def(r.card).r.trig.iter().any(|t| t.on == Ev::Cast && t.fx.iter().any(|f| matches!(f, Fx::As { fx, .. } if matches!(fx.first(), Some(Fx::CopySpell { .. })))))).count() as i32;
         let q = &self.pl[p as usize];
         // (what the open cellar still lets it cast)
         if self.named.cellar.contains(&p) {
