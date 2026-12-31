@@ -124,6 +124,8 @@ impl Game {
         // --- staples
         if self.any.leaders { self.pl[p as usize].pitched.push(card) }
         self.emit_n(Ev::Discards, self.plain_view(card, p), p, 1);
+        // --- named7
+        if self.any.named { let v = self.card_view(card, p); self.named.seven.tossed.push(v) }
         // --- names3
         if self.any.named { self.maddened(p, card) }
     }

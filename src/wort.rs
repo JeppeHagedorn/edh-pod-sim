@@ -699,6 +699,14 @@ impl Game {
                     g.run(fx, &mut Ctx { it, that, x, n, ..g.ctx(me, src) });
                 };
                 let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words_on(fx, &src, &it)));
+                // --- named7 (Roar of Resistance: no trial sees the fight that comes after it)
+                if let ([Fx::Pump { to: to @ Sel::Each(_), .. }], Phase::Combat) = (&fx[..], self.phase) {
+                    let n = self.sel_perms(None, to, c).len();
+                    if n == 0 && !self.is_human(me) { return }
+                    let free = |g: &Game| !(0..g.pl[me as usize].hand.len()).any(|k| g.legal(me, Action::Cast(From::Hand(k), 0)));
+                    let k = self.choose_may(me, &title, Some(src.card), |g| n > 1 || free(g)) as usize;
+                    return go(self, k);
+                }
                 let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| no_yes(k), go);
                 go(self, k);
             }

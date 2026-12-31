@@ -653,8 +653,8 @@ impl Game {
     }
     /// A permanent of p's with an ability that copies a trigger, ready to be used (its mana aside).
     fn trigger_copier(&self, p: u8) -> Option<(u32, usize)> {
-        self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && !m.blank && m.detained.is_none()).find_map(|m| {
-            let (k, a) = self.def(m.card).r.act.iter().enumerate().find(|(_, a)| matches!(a.fx.first(), Some(Fx::CopyTrigger)))?;
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.detained.is_none()).find_map(|m| {
+            let (k, a) = self.def(m.card).r.act.iter().enumerate().find(|(k, a)| matches!(a.fx.first(), Some(Fx::CopyTrigger)) && !(a.tap && m.tapped) && !(a.once && m.used >> (16 + k) & 1 == 1))?;
             (m.charge >= a.charge && self.copies_it(m)).then_some((m.id, k))
         })
     }
@@ -721,6 +721,14 @@ impl Game {
         (self.copying, self.owing) = (false, 0);
         self.queue = rest;
     }
+    /// What such an ability costs besides mana.
+    fn wear_copier(&mut self, p: u8, i: usize, k: usize, a: &'static Act, v: View) {
+        self.bf[i].tapped |= a.tap;
+        if a.once { self.bf[i].used |= 1 << (16 + k) }
+        self.bf[i].charge -= a.charge;
+        // --- named7 (Kirol: two creatures)
+        if let Some(f) = &a.tap_f { let n = self.num(&f.n, &self.ctx(p, v)) as usize; self.tap_for(p, f, n, v.card) }
+    }
     fn use_copier(&mut self, p: u8) {
         let Some((id, k)) = self.can_copy(p) else { if let Some(a) = self.half_copier(p) { let was = std::mem::replace(&mut self.copying, true); self.act(p, a); self.copying = was } return };
         let i = self.idx(id).unwrap();
@@ -731,8 +739,7 @@ impl Game {
         self.named.third.copies = x;
         self.pay(p, &self.act_cost(p, a, v, x), Some(&v), id);
         let i = self.idx(id).unwrap();
-        self.bf[i].tapped = true;
-        self.bf[i].charge -= a.charge;
+        self.wear_copier(p, i, k, a, v);
         say!(self, "    {} copies the trigger", self.def(v.card).name);
     }
 
@@ -999,15 +1006,13 @@ impl Game {
         let Some(i) = self.idx(copier) else { return -1 };
         let v = self.view(i);
         let Some((k, a)) = self.def(v.card).r.act.iter().enumerate().find(|(_, a)| matches!(a.fx.first(), Some(Fx::CopyTrigger))) else { return -1 };
-        let _ = k;
         let cost = self.act_cost(p, a, v, 0);
         if free < cost.mv() {
             if !self.can_pay(p, &cost, Some(&v), copier) { return -1 }
             self.pay(p, &cost, Some(&v), copier);
         }
         let i = self.idx(copier).unwrap();
-        self.bf[i].tapped = true;
-        self.bf[i].charge -= a.charge;
+        self.wear_copier(p, i, k, a, v);
         say!(self, "    {} copies the trigger", self.def(v.card).name);
         self.flicker(set, p, under_you, false);
         self.settle();

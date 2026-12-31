@@ -152,18 +152,32 @@ impl Game {
 
     /// Untapped artifacts and creatures of p's that make no mana: each may pay {1} of a ward that is paid by waterbending.
     pub(super) fn benders(&self, p: u8) -> Vec<u32> {
-        // (nor what makes mana because of something else, like a Paradise Mantle: the rest is paid with that)
-        let mana: Vec<usize> = self.sources(p, None, 0).iter().map(|s| s.i).collect();
-        let mut v: Vec<(i32, u32)> = self.bf.iter().enumerate().filter(|(i, m)| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && self.def(m.card).r.mana.is_empty() && !mana.contains(i)).map(|(_, m)| (m.p, m.id)).collect();
+        // (nor what makes mana because of something else, like a Paradise Mantle: the rest is paid with that; a Treasure, which would be gone, comes last)
+        let all = self.sources(p, None, 0);
+        let mana: Vec<usize> = all.iter().filter(|s| !s.goes()).map(|s| s.i).collect();
+        let mut v: Vec<(bool, i32, u32)> = self.bf.iter().enumerate().filter(|(i, m)| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && !mana.contains(i)).map(|(i, m)| (all.iter().any(|s| s.i == i), m.p, m.id)).collect();
         v.sort();
         // --- named7 (the other token of a pair that makes mana, and a creature for each Springleaf Drum, stay for the rest)
         let twos: Vec<u32> = self.pairs(p, None, 0).into_iter().map(|x| self.bf[x.1].id).collect();
-        v.retain(|x| !twos.contains(&x.1));
+        v.retain(|x| !twos.contains(&x.2));
         let mut drums = mana.iter().filter(|&&i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.taps_creature)).count();
-        while drums > 0 { let Some(k) = v.iter().rposition(|x| self.idx(x.1).is_some_and(|i| self.bf[i].types & CREATURE != 0)) else { break }; v.remove(k); drums -= 1 }
-        v.into_iter().map(|x| x.1).collect()
+        while drums > 0 { let Some(k) = v.iter().rposition(|x| self.idx(x.2).is_some_and(|i| self.bf[i].types & CREATURE != 0)) else { break }; v.remove(k); drums -= 1 }
+        v.into_iter().map(|x| x.2).collect()
     }
-    pub(super) fn bent(&self, by: u8, w: &Cost) -> Option<i32> { let n = self.benders(by).len() as i32; (0..=n.min(w.g as i32)).find(|&k| self.can_pay(by, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0)) }
+    /// The least number of them, up to `most`, with which the rest of this cost can be paid.
+    pub(super) fn bent_with(&self, p: u8, w: &Cost, most: i32) -> Option<i32> {
+        let of = self.benders(p);
+        let was = self.apart.borrow().clone();
+        let gone: Vec<u32> = self.sources(p, None, 0).iter().filter(|s| s.goes()).map(|s| self.bf[s.i].id).collect();
+        let ok = |k: i32, all: bool| {
+            let set = was.iter().copied().chain(of.iter().enumerate().filter(|x| x.0 < k as usize || all && gone.contains(x.1)).map(|x| (*x.1, true))).collect();
+            self.saving_for(Some(set), || self.can_pay(p, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0))
+        };
+        let top = most.min(of.len() as i32).min(w.g as i32);
+        // (first without giving up a Treasure for mana, else as few of them as will do)
+        (0..=top).find(|&k| ok(k, true)).or_else(|| if gone.iter().any(|x| of.contains(x)) { (0..=top).rev().find(|&k| ok(k, false)) } else { None })
+    }
+    pub(super) fn bent(&self, by: u8, w: &Cost) -> Option<i32> { self.bent_with(by, w, i32::MAX) }
     pub(crate) fn ward_bends(&self, i: usize, by: u8, w: &Cost) -> bool { self.any.named && self.def(self.bf[i].card).r.ward_bend && self.bent(by, w).is_some() }
     /// What is left to pay of this ward once the others are tapped.
     pub(super) fn bend(&mut self, i: usize, by: u8, w: Cost) -> Cost {

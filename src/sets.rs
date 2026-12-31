@@ -165,11 +165,13 @@ impl Game {
                 };
                 let field: Vec<View> = if matches!(to, Way::Left | Way::Battlefield) { (0..self.bf.len()).map(|i| self.view(i)).collect() } else { vec![] };
                 let mut was = pile(self);
+                let tossed = self.named.seven.tossed.len();
                 // (what is in it may still ask for what was moved before)
                 self.run(fx, c);
                 if self.over { return }
                 let mut out = vec![];
                 match to {
+                    Way::Discarded => out.extend(self.named.seven.tossed.iter().skip(tossed)),
                     Way::Left => out.extend(field.into_iter().filter(|v| self.idx(v.id).is_none())),
                     Way::Battlefield => out.extend((0..self.bf.len()).filter(|&i| field.iter().all(|v| v.id != self.bf[i].id)).map(|i| self.view(i))),
                     _ => for (q, now) in pile(self).into_iter().enumerate() {

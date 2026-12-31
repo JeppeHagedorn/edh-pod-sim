@@ -48,8 +48,10 @@ pub(crate) struct Seven {
     paid: [i32; 2],
     /// ... what each of its mana could be, and the symbols of the cost
     units: (Vec<u8>, [u8; 5]),
-    /// a price is worked out without what could be tapped for it
-    flat: std::cell::Cell<bool>,
+    /// how many artifacts and creatures were to be tapped for the last price that was worked out
+    bent: std::cell::Cell<i32>,
+    /// cards discarded this turn, by whom (`Way::Discarded`)
+    pub(super) tossed: Vec<View>,
 }
 
 impl Game {
@@ -61,6 +63,7 @@ impl Game {
         s.prowlers.clear();
         s.casts.clear();
         s.rocked.clear();
+        s.tossed.clear();
         s.left.clear();
         s.burns.clear();
         s.came_last = std::mem::take(&mut s.came);
@@ -107,67 +110,80 @@ impl Game {
     }
     pub(super) fn fits7(&self, k: &More, v: &View) -> bool {
         (k.with_sub == 0 || v.subs & k.with_sub != 0 || v.kw & CHANGELING != 0)
-            && (!k.vanilla || { let d = self.def(v.card); v.kw & !(MODIFIED | BEARER) == 0 && (d.text.is_empty() && d.r.trig.is_empty() && d.r.act.is_empty() && d.r.mana.is_empty() && d.r.stat.is_empty() || self.idx(v.id).is_some_and(|i| self.bf[i].blank)) })
+            && (!k.vanilla || { let d = self.def(v.card); v.kw & !(MODIFIED | BEARER) == 0 && (d.text.is_empty() && d.r.trig.is_empty() && d.r.act.is_empty() && d.r.mana.is_empty() && d.r.stat.is_empty() || /* face down: turning it up is no ability of it */ d.name == "Manifest 2/2" || self.idx(v.id).is_some_and(|i| self.bf[i].blank)) })
             && (!k.milled || self.named.log.iter().any(|(e, w, _)| *e == Ev::Sunk && w.card == v.card && w.owner == v.owner) || self.past.iter().any(|(e, w)| *e == Ev::Buried && w.card == v.card && w.owner == v.owner && w.whence == Some(Place::Library)))
             // (cards of one name aren't told apart)
             && (!k.strewn || { let n = |ev: Ev| self.past.iter().filter(|(e, w)| *e == ev && w.real == v.real && w.owner == v.owner).count(); n(Ev::Buried) > n(Ev::Grave) })
     }
 
     // ---- mana
+    /// Can each of these symbols be paid by another one of these mana (which colours each could be, as bits)?
+    fn matched(asks: &[usize], units: &[u8]) -> bool {
+        fn place(c: usize, units: &[u8], of: &mut [Option<usize>], seen: &mut [bool]) -> bool {
+            (0..units.len()).any(|u| units[u] >> c & 1 == 1 && !seen[u] && { seen[u] = true; of[u].is_none_or(|d| place(d, units, of, seen)) && { of[u] = Some(c); true } })
+        }
+        let mut at = vec![None; units.len()];
+        asks.iter().all(|&c| { let mut seen = vec![false; units.len()]; place(c, units, &mut at, &mut seen) })
+    }
     /// Was mana of each of these colours spent on the last spell, besides what its coloured symbols took?
     fn spent_all(&self, of: u8) -> bool {
         let (units, pips) = &self.named.seven.units;
         let mut asks: Vec<usize> = (0..5).flat_map(|k| std::iter::repeat_n(k, pips[k].max((of >> k & 1 == 1) as u8) as usize)).collect();
         asks.truncate(20);
-        fn place(c: usize, units: &[u8], of: &mut [Option<usize>], seen: &mut [bool]) -> bool {
-            (0..units.len()).any(|u| units[u] >> c & 1 == 1 && !seen[u] && { seen[u] = true; of[u].is_none_or(|d| place(d, units, of, seen)) && { of[u] = Some(c); true } })
-        }
-        let mut at = vec![None; units.len()];
-        asks.into_iter().all(|c| { let mut seen = vec![false; units.len()]; place(c, units, &mut at, &mut seen) })
+        Game::matched(&asks, units)
     }
-    /// The mana that a spell is paid with: how much of it is colorless, and how much comes from artifacts.
+    /// The mana that a spell is paid with: how much of it is colorless, and how much comes from artifacts. What is left over in `pool` wasn't spent.
     pub(super) fn note_paid(&mut self, p: u8, used: &[usize], pool: &[i32; 6], spell: Option<&View>, cost: &Cost) {
-        let mut units: Vec<u8> = (0..5).flat_map(|k| std::iter::repeat_n(1u8 << k, (self.pl[p as usize].pool[k] - pool[k]).clamp(0, 9) as usize)).collect();
+        let was = self.pl[p as usize].pool;
+        // (its colours, can it be colorless, from an artifact, is it one of several of that source)
+        let mut of: Vec<(u8, bool, bool, bool)> = (0..5).flat_map(|k| std::iter::repeat_n((1u8 << k, false, false, false), (was[k] - pool[k]).clamp(0, 20) as usize)).collect();
+        of.extend(std::iter::repeat_n((0, true, false, false), (was[5] - pool[5]).clamp(0, 20) as usize));
         for &i in used {
             if self.convokes(i, spell) { continue }
-            let k = self.def(self.bf[i].card).r.mana.iter().fold(0, |k, a| k | self.makes(p, a)) & 31;
-            for _ in 0..self.mana_at(i).clamp(1, 5) { units.push(k) }
+            let (n, d) = (self.mana_at(i).clamp(1, 20), self.def(self.bf[i].card));
+            let mask = d.r.mana.iter().fold(0, |k, a| k | self.makes(p, a)) & 31;
+            let clear = !self.bf[i].gilded && d.r.mana.iter().any(|a| a.c == "C");
+            for _ in 0..n { of.push((mask, clear, self.bf[i].types & ARTIFACT != 0, n > 1)) }
         }
-        self.named.seven.units = (units, cost.c);
-        let (mut clear, mut rock) = ((self.pl[p as usize].pool[5] - pool[5]).max(0), 0);
-        for &i in used {
-            if self.convokes(i, spell) { continue }
-            let (n, d) = (self.mana_at(i).max(1), self.def(self.bf[i].card));
-            if self.bf[i].types & ARTIFACT != 0 { rock += n }
-            if !d.r.mana.is_empty() && d.r.mana.iter().all(|a| a.c == "C") && !self.bf[i].gilded { clear += n }
+        for k in 0..6 { for _ in 0..(pool[k] - was[k]).clamp(0, 40) {
+            let Some(j) = of.iter().rposition(|u| u.3 && if k < 5 { u.0 >> k & 1 == 1 } else { u.1 }).or_else(|| of.iter().rposition(|u| u.3)) else { break };
+            of.remove(j);
+        } }
+        // (what may be either is colorless wherever the coloured symbols can do without it)
+        let asks: Vec<usize> = (0..5).flat_map(|k| std::iter::repeat_n(k, cost.c[k] as usize)).take(20).collect();
+        let mut units: Vec<u8> = of.iter().map(|u| u.0).collect();
+        self.named.seven.units = (units.clone(), cost.c);
+        let mut clear = 0;
+        for (k, u) in of.iter().enumerate() {
+            if !u.1 { continue }
+            let mask = std::mem::take(&mut units[k]);
+            if mask == 0 || Game::matched(&asks, &units) { clear += 1 } else { units[k] = mask }
         }
+        let rock = of.iter().filter(|u| u.2).count() as i32;
         self.named.seven.paid = [clear, rock];
         if let (true, Some(v)) = (rock > 0, spell) { self.named.seven.rocked.push((v.card, p)) }
     }
     /// Waterbend: how much less of the generic mana of its kicker this spell needs, once as few artifacts and creatures as needed are tapped for the rest.
     pub(super) fn bent_off(&self, p: u8, full: &Cost, x: i32, d: &Card) -> i32 {
-        if self.named.seven.flat.get() { return 0 }
         let most = d.r.bends_n + if d.r.multikicker.is_some() { x.max(0) } else if x == 1 { d.r.kicker.map_or(0, |k| k.g as i32) } else { 0 };
-        let n = (self.benders(p).len() as i32).min(most).min(full.g as i32);
-        (0..=n).find(|&k| self.can_pay(p, &Cost { g: (full.g as i32 - k) as u8, ..*full }, None, 0)).unwrap_or(0)
+        let n = self.bent_with(p, full, most).unwrap_or(0);
+        self.named.seven.bent.set(n);
+        n
+    }
+    /// ... and those are tapped, before the mana is paid.
+    pub(super) fn bend_spell(&mut self, p: u8, d: &'static Card, x: i32) {
+        let n = self.named.seven.bent.get();
+        for id in self.benders(p).into_iter().take(n.max(0) as usize) { let i = self.idx(id).unwrap(); self.bf[i].tapped = true; say!(self, "    taps {}", self.def(self.bf[i].card).name) }
+        if self.any.leaders && (x > 0 || d.r.bends_n > 0) { self.bent_by(p, staples::WATER_BENT) }
     }
     /// What the spell costs besides mana by the rules here: can p pay it?
     pub(super) fn can_pay7(&self, p: u8, card: CardId, f: From, _x: i32) -> bool {
         let d = self.def(card);
         !(d.r.tax_life && f == From::Cmd) || { let t = self.pl[p as usize].tax; t == 0 || self.pl[p as usize].life >= t && !self.life_stays(p) }
     }
-    /// ... and it is paid (`cost`: the mana that was).
-    pub(super) fn pay7(&mut self, p: u8, card: CardId, f: From, x: i32, cost: &Cost) {
-        let d = self.def(card);
-        if d.r.tax_life && f == From::Cmd { let t = self.pl[p as usize].tax - 2; if t > 0 { say!(self, "    {} pays {t} life", self.name(p)); self.lose_life(p, t) } }
-        if d.r.bends {
-            self.named.seven.flat.set(true);
-            let full = self.spell_cost(p, card, From::Hand(0), x).g as i32;
-            self.named.seven.flat.set(false);
-            let n = (full - cost.g as i32).max(0) as usize;
-            for id in self.benders(p).into_iter().take(n) { let i = self.idx(id).unwrap(); self.bf[i].tapped = true; say!(self, "    taps {}", self.def(self.bf[i].card).name) }
-            if self.any.leaders && (x > 0 || d.r.bends_n > 0) { self.bent_by(p, staples::WATER_BENT) }
-        }
+    /// ... and it is paid.
+    pub(super) fn pay7(&mut self, p: u8, card: CardId, f: From) {
+        if self.def(card).r.tax_life && f == From::Cmd { let t = self.pl[p as usize].tax - 2; if t > 0 { say!(self, "    {} pays {t} life", self.name(p)); self.lose_life(p, t) } }
     }
     fn life_stays(&self, p: u8) -> bool { let q = &self.pl[p as usize]; q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss }
     /// What of p's goes back to hand for such a cost, the least useful first.
@@ -494,17 +510,10 @@ impl Game {
                 }
             }
             Fx::Promise => for kind in [INSTANT, SORCERY] {
-                let l = &mut self.pl[me as usize].gy;
-                let ok = |k: CardId| self.db.cards[k as usize].types & kind != 0 && self.db.cards[k as usize].mv <= c.x;
-                let mut all: Vec<(CardId, u8)> = l.iter().copied().filter(|&k| ok(k)).map(|k| (k, me)).collect();
-                l.retain(|&k| !ok(k));
-                let was = all.clone();
-                let done = self.cast_one(me, &mut all, 99, After::Exile);
-                self.pl[me as usize].gy.extend(all.iter().map(|x| x.0));
-                if !done || c.x < 10 || self.over { if self.over { return } continue }
-                let mut left = was;
-                for x in &all { if let Some(k) = left.iter().position(|y| y == x) { left.remove(k); } }
-                if let Some(&(card, _)) = left.first() { for _ in 0..2 { self.copy_spell(me, card, 0); if self.over { return } } }
+                let all: Vec<(CardId, bool)> = self.pl[me as usize].gy.iter().filter(|&&k| self.def(k).types & kind != 0 && self.def(k).mv <= c.x).map(|&k| (k, true)).collect();
+                let card = self.cast_lying(me, all, After::Exile);
+                if self.over { return }
+                if let (Some(card), true) = (card, c.x >= 10) { for _ in 0..2 { self.copy_spell(me, card, 0); if self.over { return } } }
             },
             Fx::River { give } => {
                 let Some(id) = self.idx(c.src.id).map(|i| self.bf[i].id) else { return };
@@ -706,7 +715,7 @@ impl Game {
                 let Some(card) = self.pop_top(me) else { return };
                 let d = self.def(card);
                 let n = d.cost.c.iter().map(|&x| x as i32).sum::<i32>() + d.cost.h.1 as i32;
-                if n >= 3 && self.choose_may(me, &format!("Reveal {} for three mana of its colours?", d.name), Some(card), |_| true) {
+                if n >= 3 && d.colors & 31 != 0 && self.choose_may(me, &format!("Reveal {} for three mana of its colours?", d.name), Some(card), |_| true) {
                     say!(self, "    reveals {}", d.name);
                     let of: Vec<usize> = (0..5).filter(|k| d.colors >> k & 1 == 1).collect();
                     for _ in 0..3 {
@@ -727,24 +736,36 @@ impl Game {
             Fx::Calamity { n, mv } => {
                 let mut left = *mv;
                 for _ in 0..*n {
-                    let ok = |g: &Game, k: CardId| g.def(k).types & (INSTANT | SORCERY) != 0 && g.def(k).mv <= left;
+                    let ok = |k: CardId| self.def(k).types & (INSTANT | SORCERY) != 0 && self.def(k).mv <= left;
                     let l = &self.pl[me as usize];
-                    let mut all: Vec<(CardId, u8)> = l.gy.iter().chain(&l.hand).copied().filter(|&k| ok(self, k)).map(|k| (k, me)).collect();
-                    let from: Vec<bool> = l.gy.iter().filter(|&&k| ok(self, k)).map(|_| true).chain(l.hand.iter().filter(|&&k| ok(self, k)).map(|_| false)).collect();
-                    if all.is_empty() { return }
-                    let was = all.clone();
-                    for (x, gy) in all.iter().zip(&from) { let l = &mut self.pl[me as usize]; let z = if *gy { &mut l.gy } else { &mut l.hand }; let k = z.iter().rposition(|y| *y == x.0).unwrap(); z.remove(k); }
-                    let done = self.cast_one(me, &mut all, 99, After::Exile);
-                    // (what wasn't cast goes back to where it was)
-                    let mut rest = all;
-                    for (x, gy) in was.iter().zip(&from) {
-                        let Some(k) = rest.iter().position(|y| y == x) else { left -= self.def(x.0).mv; continue };
-                        rest.remove(k);
-                        let l = &mut self.pl[me as usize];
-                        if *gy { l.gy.push(x.0) } else { l.hand.push(x.0) }
-                    }
-                    if !done || self.over { return }
+                    let all: Vec<(CardId, bool)> = l.gy.iter().filter(|&&k| ok(k)).map(|&k| (k, true)).chain(l.hand.iter().filter(|&&k| ok(k)).map(|&k| (k, false))).collect();
+                    let Some(card) = self.cast_lying(me, all, After::Exile) else { return };
+                    left -= self.def(card).mv;
+                    if self.over { return }
                 }
+            }
+            Fx::Birthing { n } => {
+                let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
+                // (the card and what is sacrificed for it are chosen before anything happens)
+                let of = |g: &Game, mv: i32| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.sacrificable(i) && g.view(i).mv + 1 >= mv).collect::<Vec<_>>();
+                let least = |g: &Game, mv: i32| of(g, mv).into_iter().min_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)));
+                let ok = |g: &Game, k: CardId| g.def(k).types & CREATURE != 0 && !of(g, g.def(k).mv).is_empty();
+                let gain = |g: &Game, k: CardId| { let d = g.def(k); d.engine + d.p as f32 + 0.4 * d.t as f32 + 0.1 * d.mv as f32 - least(g, d.mv).map_or(0.0, |i| g.perm_value(i)) };
+                let best = |g: &Game| (0..seen.len()).filter(|&k| ok(g, seen[k]) && gain(g, seen[k]) > 0.5).max_by(|&a, &b| gain(g, seen[a]).total_cmp(&gain(g, seen[b])));
+                match self.choose_seen(me, "Put which of these cards onto the battlefield? (You sacrifice a creature for it.)", about, true, &seen, ok, best) {
+                    Some(k) => {
+                        let card = seen.remove(k);
+                        let mv = self.def(card).mv;
+                        if let Some(i) = self.choose_perm(me, "Sacrifice which #?", about, false, |g| of(g, mv), |g| least(g, mv)) {
+                            say!(self, "    sacrifices {} and finds {}", self.def(self.bf[i].card).name, self.def(card).name);
+                            self.leave(i, How::Sacrifice);
+                            self.place = Some(Place::Library);
+                            self.enter(card, me, me, 0, false, false, None);
+                        } else { seen.push(card) }
+                    }
+                    None => if self.is_human(me) { if let Some(i) = self.choose_perm(me, "Sacrifice a # all the same?", about, true, |g| of(g, 0), |_| None) { self.leave(i, How::Sacrifice) } }
+                }
+                self.to_bottom(me, seen);
             }
             Fx::SameTough => {
                 let of: Vec<(u32, i32, f32)> = (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me)).map(|i| (self.bf[i].id, self.bf[i].t, if self.unwanted(i, me) { self.creature_value(i) } else { -self.creature_value(i) - 1.0 })).collect();
@@ -764,6 +785,25 @@ impl Game {
             }
             _ => {}
         }
+    }
+    /// p may cast one of these cards for nothing, each from its graveyard (true) or hand: all stay where they are until one is chosen.
+    fn cast_lying(&mut self, p: u8, mut all: Vec<(CardId, bool)>, after: After) -> Option<CardId> {
+        all.retain(|x| self.castable_free(p, x.0));
+        if all.is_empty() || self.over || !self.pl[p as usize].alive { return None }
+        all.sort_by_key(|x| -self.def(x.0).mv);
+        all.dedup();
+        if !self.is_human(p) { all.truncate(6) }
+        let go = |g: &mut Game, k: usize| {
+            let Some(&(card, gy)) = all.get(k) else { return };
+            let l = &mut g.pl[p as usize];
+            let z = if gy { &mut l.gy } else { &mut l.hand };
+            let Some(j) = z.iter().rposition(|&x| x == card) else { return };
+            z.remove(j);
+            g.cast_free(p, card, p, after, false, false)
+        };
+        let k = if self.depth >= 2 { 0 } else { self.ask_each(p, "Cast which card without paying its mana cost?", None, all.len() + 1, |_, k| all.get(k).map_or(Pick::Text("None".into()), |x| Pick::Card(x.0)), go) };
+        go(self, k);
+        all.get(k).map(|x| x.0)
     }
     /// These permanents become copies of the one with that id until end of turn, not legendary.
     fn alike_all(&mut self, id: u32, to: &Sel, c: &Ctx) {

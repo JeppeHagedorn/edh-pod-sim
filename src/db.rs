@@ -367,6 +367,8 @@ pub struct More {
     /// "at_that" / "at_opp": it attacks "that player" of the effect / an opponent of who asks. "cast", "uncast": was it cast? "noncommander"
     pub at_that: bool,
     pub at_opp: bool,
+    /// "at_foes": it attacks an opponent of who asks or a planeswalker of theirs
+    pub at_foes: bool,
     pub cast: Option<bool>,
     pub common: bool,
     // --- sets
@@ -550,6 +552,7 @@ fn parse_f(s: &str) -> Result<F, String> {
             "notit" => f.more.get_or_insert_default().notit = true,
             "at_that" => f.more.get_or_insert_default().at_that = true,
             "at_opp" => f.more.get_or_insert_default().at_opp = true,
+            "at_foes" => f.more.get_or_insert_default().at_foes = true,
             "cast" => f.more.get_or_insert_default().cast = Some(true),
             "uncast" => f.more.get_or_insert_default().cast = Some(false),
             "noncommander" => f.more.get_or_insert_default().common = true,
@@ -1619,7 +1622,7 @@ pub enum Until {
 /// Where what an effect moved has gone ("left": off the battlefield, tokens too).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Way { Graveyard, Hand, Exile, Battlefield, Left, /** what was dealt beyond lethal damage: `excess` */ Excess }
+pub enum Way { Graveyard, Hand, Exile, Battlefield, Left, /** discarded, wherever it went (tables with `any.named`) */ Discarded, /** what was dealt beyond lethal damage: `excess` */ Excess }
 
 // --- moves
 /// Where cards are that aren't on the battlefield: "graveyard hand exile library", one or several, or "kept": exiled with the source.
@@ -3384,6 +3387,8 @@ pub enum Fx {
     River { #[serde(default)] give: bool },
     /// up to n instants and sorceries from graveyard and hand with this total mana value, for nothing; exiled then
     Calamity { n: i32, mv: i32 },
+    /// look at the top n cards; then you may sacrifice a creature and put a creature card from among them, of a mana value at most one greater, onto the battlefield; the rest goes on the bottom
+    Birthing { n: i32 },
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -6353,7 +6358,7 @@ fn named_by(c: &Card, words: &str) -> bool {
     // --- named7
     if r.thumb || r.goads_all.is_some() || r.splits.is_some() || r.flash_all.is_some() || r.sours || r.stoic.is_some() || r.gain_times_if.is_some() || r.withers || r.banes.is_some() || r.untaps > 0 || r.hush_walkers || r.clings.is_some() || r.equip_for.is_some() || r.crew_for.is_some() || r.tax_life
         || r.player_shroud || r.body.is_some() || r.one_kind.is_some() || r.safe_worn || r.veils || r.ooze || !r.ticking.is_empty() || r.pool_darkens || r.blesses || r.one_way || r.spurs || r.heads || r.madness_life > 0 || r.aim_tax_if.is_some() || r.offer.as_ref().is_some_and(|o| o.prowl) || r.equip.as_ref().is_some_and(|q| q.noble) || r.trig.iter().any(|t| matches!(t.on, Ev::Shed | Ev::Fights)) || r.bends || r.besides.as_ref().is_some_and(|b| b.shielded || b.grow.is_some()) || r.other.as_ref().is_some_and(|k| k.homes.is_some() || k.flash || !k.pitches.is_empty()) || r.trig.iter().any(|t| t.on == Ev::Won) || every(r).into_iter().any(|f| matches!(f, Fx::Unfight { .. } | Fx::Flips { .. } | Fx::FaceUp { .. } | Fx::AirbendAny | Fx::BeLike | Fx::AllLike { .. } | Fx::OpenGrave { gone: true, .. } | Fx::GoadEver { .. }
-            | Fx::ChainBolt { .. } | Fx::Promise | Fx::River { .. } | Fx::Plunderers | Fx::Abduct | Fx::SuspendCard { .. } | Fx::Allons { .. } | Fx::TimeTravel { .. } | Fx::GiantKind | Fx::Cannon | Fx::Quandary | Fx::Larceny | Fx::Amalgam | Fx::Negotiate | Fx::Artisan | Fx::ReplicateOwn | Fx::OmnathTop | Fx::Cloak { .. } | Fx::Calamity { .. } | Fx::LetPlay { cond: Some(_), .. }))
+            | Fx::ChainBolt { .. } | Fx::Promise | Fx::River { .. } | Fx::Plunderers | Fx::Abduct | Fx::SuspendCard { .. } | Fx::Allons { .. } | Fx::TimeTravel { .. } | Fx::GiantKind | Fx::Cannon | Fx::Quandary | Fx::Larceny | Fx::Amalgam | Fx::Negotiate | Fx::Artisan | Fx::ReplicateOwn | Fx::OmnathTop | Fx::Cloak { .. } | Fx::Calamity { .. } | Fx::Birthing { .. } | Fx::Track { to: Way::Discarded, .. } | Fx::LetPlay { cond: Some(_), .. }))
         || ["Paid('", "PaidAll(", "Escaped", "Prowled(", "FoesHurt", "vanilla: true", "Of(Attacked", "YouCounted", "SrcCounted", "OppSearched", "OppExceeded", "CameLast", "milled: true", "strewn: true"].iter().any(|w| words.contains(w)) { return true }
     // --- named3
     r.floods || r.permits.iter().any(|k| k.gone) || r.one_block || r.crawl_if.is_some() || r.raw_own || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.one_nonartifact || r.from_home.is_some() || r.leads_tokens > 0 || r.twobrid.is_some() || r.sent || r.act.iter().any(|a| a.anyone) || r.mana.iter().any(|a| a.c == "gates") || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave

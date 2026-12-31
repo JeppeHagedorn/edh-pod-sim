@@ -99,6 +99,7 @@ impl Game {
             && (!k.facedown || at(v.id).is_some_and(|m| m.turned && self.def(m.card).token))
             && (!k.strange || at(me_id).is_none_or(|_| v.colors & self.view(self.idx(me_id).unwrap()).colors == 0))
             && (!k.at_that || self.now.is_some_and(|n| at(v.id).is_some_and(|m| m.attacking == Some(n.3)))) && (!k.at_opp || at(v.id).is_some_and(|m| m.attacking.is_some_and(|q| q != me) && m.at == 0))
+            && (!k.at_foes || at(v.id).is_some_and(|m| m.attacking.is_some_and(|q| q != me) && self.idx(m.at).is_none_or(|i| !is_battle(self.bf[i].types))))
             && k.cast.is_none_or(|x| at(v.id).is_some_and(|m| m.was_cast) == x) && (!k.common || !v.commander)
             && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })

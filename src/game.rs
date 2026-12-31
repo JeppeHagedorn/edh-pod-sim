@@ -1398,6 +1398,8 @@ fn spend_tied(t: &mut Vec<Tied>, c: usize, mut n: i32) {
     t.retain(|x| x.1 > 0);
 }
 impl Source {
+    // --- named7 (it is gone once it has made mana)
+    pub(crate) fn goes(&self) -> bool { self.due.sac }
     /// One that makes this and costs nothing else.
     fn plain(i: usize, mask: u8) -> Source {
         Source { i, mask, n: 1, sac: false, creature: false, haste: false, keep: false, each: false, filter: None, gate: None, life: 0, alt: None, spent: 0, same: false, first: false, more: (0, 0), wear: 0, toll: 0, gift: 0, soft: 63, due: Due::default(), tied: None, adds: [0; 8], pure: false }
@@ -3410,9 +3412,10 @@ impl Game {
         if !self.pl[p as usize].alive { return }
         // --- staples
         let n = if self.any.draws { self.drawn_out(p, n) } else { n };
-        // --- named3
-        let n = if self.any.named { self.drawn_twice(p, n) } else { n };
-        for _ in 0..n {
+        let (mut left, mut more) = (n, 0);
+        while left > 0 || more > 0 {
+            // --- named3 (each card is asked about for itself, but for those that came of it)
+            if more > 0 { more -= 1 } else { left -= 1; if self.any.named { more = self.drawn_twice(p, 1) - 1 } }
             if self.any.draws && self.no_more(p) { return }
             // --- staples
             if self.any.zones && self.dredged(p) { continue }
@@ -4141,7 +4144,8 @@ impl Game {
         if n >= def.r.chapters.len() {
             // --- staples
             if self.any.leaders { self.emit(Ev::ChapterDone, v, ctrl) }
-            if let Some(i) = self.idx(id) { self.leave(i, How::Destroy) }
+            // (its controller sacrifices it: 714.4)
+            if let Some(i) = self.idx(id) { self.leave(i, How::Sacrifice) }
         }
     }
     /// Kalitas: who gets a Zombie when this creature would die (a finality counter: nobody).
@@ -5708,7 +5712,7 @@ impl Game {
                 self.run(&of[k], c);
             }
             // only in the counter window (cast); "that player" for the rest of it is whose spell it was
-            Fx::Counter { .. } => { self.struck = true; if let Some(s) = self.stack.last() { c.that = s.ctrl } }
+            Fx::Counter { .. } => { self.struck = true; if let Some(s) = self.stack.last() { c.that = s.ctrl; c.it = self.spell_view(s.card, s.ctrl, s.x, false) } }
             Fx::LoseLife { n, who } => {
                 let n = self.num(n, c);
                 for q in self.aim_players("Which opponent loses life?", who, c) { self.lose_life(q, n) }
@@ -7000,7 +7004,7 @@ impl Game {
             | Fx::EndTurn | Fx::Scar { .. } => self.apply_named3(fx, c),
             // --- named7
             Fx::Unfight { .. } | Fx::Flips { .. } | Fx::FaceUp { .. } | Fx::AirbendAny | Fx::GoadEver { .. } | Fx::BeLike | Fx::AllLike { .. } | Fx::SameTough | Fx::ChainBolt { .. } | Fx::Promise | Fx::River { .. } | Fx::Plunderers | Fx::Abduct | Fx::SuspendCard { .. } | Fx::Allons { .. } | Fx::TimeTravel { .. } | Fx::GiantKind | Fx::Cannon | Fx::Quandary | Fx::Larceny | Fx::Amalgam
-            | Fx::Negotiate | Fx::Artisan | Fx::ReplicateOwn | Fx::OmnathTop | Fx::Cloak { .. } | Fx::Calamity { .. } => self.apply_named7(fx, c),
+            | Fx::Negotiate | Fx::Artisan | Fx::ReplicateOwn | Fx::OmnathTop | Fx::Cloak { .. } | Fx::Calamity { .. } | Fx::Birthing { .. } => self.apply_named7(fx, c),
             Fx::Lasts { .. } | Fx::Cellar | Fx::Muck | Fx::Perdition | Fx::Active { .. } | Fx::NextCopies { .. } | Fx::EachColor { .. } | Fx::CallOver | Fx::SearchCast { .. } | Fx::AirbendOne { .. } | Fx::Cling | Fx::AllLive | Fx::Unlock { .. } => self.apply_names2(fx, c),
             // --- end
         }
@@ -7444,6 +7448,8 @@ impl Game {
                 let ruled = way.and_then(|w| w.rule);
                 self.via.set(way);
                 let mut cost = self.spell_cost(p, card, f, if sneak { SNEAK } else if d.r.chapters.is_empty() { x } else { 0 });
+                // --- named7 (what is tapped for it can't make mana for the rest)
+                if d.r.bends && self.any.named { self.bend_spell(p, d, x) }
                 // --- blocks
                 let kid = self.kid.take();
                 if let (Some(_), Some((_, k))) = (kid, self.kid_of(p)) { cost = bloom::both(cost, k) }
@@ -7534,7 +7540,7 @@ impl Game {
                     self.pl[p as usize].jump.retain(|&k| k != card);
                 }
                 // --- named7
-                if self.any.named { self.pay7(p, card, f, x, &cost) }
+                if self.any.named { self.pay7(p, card, f) }
                 // --- borg
                 if d.r.life_x { self.lose_life(p, x) }
                 // --- tally

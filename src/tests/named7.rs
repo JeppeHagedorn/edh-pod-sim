@@ -2471,3 +2471,226 @@ fn bending_leaves_a_creature_for_the_drum() {
     assert_eq!(hand(&t, 0), n + 1, "{}", log(&t));
     assert!(!t.0.legal(0, Action::Ability(k, 0, 0)));
 }
+
+// ---- what a fresh reader found
+#[test]
+fn a_finished_saga_is_sacrificed() {
+    let mut t = start();
+    on(&mut t, 0, "Narci, Fable Singer");
+    let k = on(&mut t, 0, "Kiora Bests the Sea God");
+    stock(&mut t, 0, &["Forest"; 5]);
+    m(&mut t, k).charge = 2;
+    read_on(&mut t, k);
+    t.0.settle();
+    assert!(t.0.idx(k).is_none());
+    assert_eq!(hand(&t, 0), 1, "{}", log(&t));
+}
+#[test]
+fn kirol_taps_two_and_once_a_turn() {
+    let mut t = start();
+    let k = on(&mut t, 0, "Kirol, Attentive First-Year");
+    m(&mut t, k).tapped = true;
+    for _ in 0..5 { on(&mut t, 0, "Rat 1/1"); }
+    let used = |t: &T| t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & CREATURE != 0 && m.tapped).count();
+    stock(&mut t, 0, &["Forest"; 9]);
+    let n = |t: &T| t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & LAND != 0).count();
+    enters(&mut t, 0, "Solemn Simulacrum");
+    assert_eq!((n(&t), used(&t)), (2, 3), "{}", log(&t));
+    enters(&mut t, 0, "Solemn Simulacrum");
+    assert_eq!((n(&t), used(&t)), (3, 3), "only once: {}", log(&t));
+    let mut t = start();
+    on(&mut t, 0, "Kirol, Attentive First-Year");
+    stock(&mut t, 0, &["Forest"; 9]);
+    let c = id(&t, "Solemn Simulacrum");
+    let v = t.0.card_view(c, 0);
+    let x = t.0.enter(c, 0, 0, 0, false, false, None);
+    let i = at(&t, x);
+    t.0.bf[i].tapped = true;
+    let _ = v;
+    t.0.settle();
+    assert_eq!(n(&t), 1, "alone he can't");
+}
+#[test]
+fn tokens_and_commanders_count_as_they_leave() {
+    let mut t = start();
+    on(&mut t, 1, "Kraken 8/8 hexproof");
+    on(&mut t, 2, "Llanowar Elves");
+    enters(&mut t, 0, "Shadowgrange Archfiend");
+    assert_eq!(life(&t, 0), 48, "{}", log(&t));
+    let mut t = start();
+    on(&mut t, 1, "Kraken 8/8 hexproof");
+    bury(&mut t, 0, "Ponder");
+    bury(&mut t, 0, "Sleep");
+    cast(&mut t, 0, "Olórin's Searing Light", 0);
+    assert_eq!((life(&t, 1), life(&t, 2)), (32, 40), "{}", log(&t));
+    let mut t = start();
+    let r = on(&mut t, 1, "Sol Ring");
+    let i = at(&t, r);
+    t.0.bf[i].copy = true;
+    let e = on(&mut t, 0, "Llanowar Elves");
+    cast(&mut t, 0, "Ruinous Intrusion", 0);
+    assert_eq!((t.0.idx(r).is_none(), perm(&t, e).counters), (true, 1), "{}", log(&t));
+}
+#[test]
+fn glorious_gale_looks_at_the_spell() {
+    for (n, ring) in [("Krenko, Mob Boss", 1), ("Llanowar Elves", 0)] {
+        let mut t = start();
+        on(&mut t, 0, "Rat 1/1");
+        hold(&mut t, 0, "Glorious Gale");
+        lands(&mut t, 0, "Island", 2);
+        cast(&mut t, 1, n, 0);
+        if in_gy(&t, 0, "Glorious Gale") == 0 { assert_eq!(ring, 0, "{}", log(&t)); continue }
+        assert_eq!(t.0.pl[0].ring as i32, ring, "{}", log(&t));
+    }
+}
+#[test]
+fn solidarity_doubles_ones_own() {
+    let mut t = start();
+    let (a, b, c) = (on(&mut t, 0, "Rat 1/1"), on(&mut t, 0, "Rat 1/1"), on(&mut t, 1, "Rat 1/1"));
+    on(&mut t, 0, "Kraken 8/8 hexproof");
+    for x in [a, b, c] { m(&mut t, x).counters = 2 }
+    t.0.refresh();
+    cast(&mut t, 0, "Solidarity of Heroes", 1);
+    assert_eq!([a, b, c].map(|x| perm(&t, x).counters), [4, 4, 2], "{}", log(&t));
+}
+#[test]
+fn phial_asks_for_each_card() {
+    let mut t = start();
+    on(&mut t, 0, "Phial of Galadriel");
+    stock(&mut t, 0, &["Forest"; 9]);
+    t.0.draw(0, 2);
+    assert_eq!(hand(&t, 0), 3);
+    t.0.draw(0, 2);
+    assert_eq!(hand(&t, 0), 5);
+}
+#[test]
+fn only_mana_that_was_spent_counts() {
+    let mut t = start();
+    on(&mut t, 0, "Coin of Mastery");
+    on(&mut t, 0, "Sol Ring");
+    lands(&mut t, 0, "Swamp", 1);
+    let f = hold(&mut t, 0, "Emperor of Bones");
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert_eq!(t.0.bf.iter().find(|m| m.card == id(&t, "Emperor of Bones")).unwrap().counters, 1, "{}", log(&t));
+    // a painland makes {C}, unless its colour is needed
+    for (coasts, forests, n) in [(5, 2, 2), (6, 1, 2), (7, 0, 2), (0, 7, 0)] {
+        let mut t = start();
+        lands(&mut t, 0, "Yavimaya Coast", coasts);
+        lands(&mut t, 0, "Forest", forests);
+        let f = hold(&mut t, 0, "Drowner of Truth");
+        t.0.active = 0;
+        t.0.phase = Phase::Main1;
+        assert!(t.0.legal(0, Action::Cast(f, 0)));
+        t.0.act(0, Action::Cast(f, 0));
+        t.0.settle();
+        assert_eq!(there(&t, 0, "Eldrazi Spawn 0/1"), n, "{coasts}: {}", log(&t));
+    }
+}
+#[test]
+fn bending_with_treasures_sick_elves_and_a_tax() {
+    // five Treasures are tapped, not spent
+    let mut t = start();
+    lands(&mut t, 0, "Island", 2);
+    for _ in 0..5 { on(&mut t, 0, "Treasure"); }
+    let f = hold(&mut t, 0, "Benevolent River Spirit");
+    assert!(t.0.legal(0, Action::Cast(f, 0)));
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Benevolent River Spirit"), there(&t, 0, "Treasure")), (1, 5), "{}", log(&t));
+    // one of them has to pay {U}: four are left to tap
+    let mut t = start();
+    lands(&mut t, 0, "Island", 1);
+    for _ in 0..6 { on(&mut t, 0, "Treasure"); }
+    let f = hold(&mut t, 0, "Benevolent River Spirit");
+    assert!(t.0.legal(0, Action::Cast(f, 0)));
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Benevolent River Spirit"), there(&t, 0, "Treasure")), (1, 5), "{}", log(&t));
+    // what has just come can't make mana, but it can help
+    for (n, ok) in [(5, true), (4, false)] {
+        let mut t = start();
+        lands(&mut t, 0, "Island", 2);
+        for _ in 0..n { let e = on(&mut t, 0, "Llanowar Elves"); m(&mut t, e).sick = true }
+        let f = hold(&mut t, 0, "Benevolent River Spirit");
+        assert_eq!(t.0.legal(0, Action::Cast(f, 0)), ok);
+    }
+}
+#[test]
+fn calamity_leaves_the_hand_alone() {
+    let mut t = start();
+    stock(&mut t, 0, &["Forest"; 20]);
+    for q in 1..4 { stock(&mut t, q, &["Forest"; 20]) }
+    bury(&mut t, 0, "Windfall");
+    hold(&mut t, 0, "Glorious Gale");
+    for q in 1..4 { for _ in 0..5 { hold(&mut t, q, "Forest"); } }
+    cast(&mut t, 0, "Invoke Calamity", 0);
+    assert_eq!((gone(&t, 0, "Windfall"), in_gy(&t, 0, "Glorious Gale")), (1, 1), "{}", log(&t));
+}
+#[test]
+fn roar_for_who_attacks_a_walker() {
+    let mut t = start();
+    on(&mut t, 0, "Roar of Resistance");
+    lands(&mut t, 0, "Mountain", 2);
+    let (a, b) = (on(&mut t, 0, "Krenko, Mob Boss"), on(&mut t, 0, "Rat 1/1"));
+    let w = on(&mut t, 1, "Jace, Mirror Mage");
+    m(&mut t, w).charge = 9;
+    let mut h = crate::human::Human { auto: Some((crate::human::Auto::Hints, vec![])), ..crate::human::Human::new(0, vec![]) };
+    h.walkers.push((a, w));
+    t.0.human = Some(Box::new(h));
+    attack(&mut t, 0, &[(a, 1), (b, 1)]);
+    assert!(9 - t.0.idx(w).map_or(0, |i| t.0.bf[i].charge) == 5, "3 and 2 more: {}", log(&t));
+}
+#[test]
+fn birthing_ritual_looks_first() {
+    let mut t = start();
+    on(&mut t, 0, "Birthing Ritual");
+    let r = on(&mut t, 0, "Llanowar Elves");
+    stock(&mut t, 0, &["Forest", "Forest", "Krenko, Mob Boss", "Forest", "Forest", "Forest", "Forest", "Rot-Curse Rakshasa"]);
+    end(&mut t, 0);
+    assert!(t.0.idx(r).is_some() && t.0.pl[0].library.len() == 8, "nothing for an Elf: {}", log(&t));
+    stock(&mut t, 0, &["Forest", "Rot-Curse Rakshasa", "Krenko, Mob Boss"]);
+    end(&mut t, 0);
+    assert!(t.0.idx(r).is_none() && there(&t, 0, "Rot-Curse Rakshasa") == 1 && t.0.pl[0].library.len() == 2, "{}", log(&t));
+}
+#[test]
+fn discarded_into_exile() {
+    let mut t = start();
+    on(&mut t, 3, "Rest in Peace");
+    for q in 1..4 { hold(&mut t, q, if q == 1 { "Forest" } else { "Sol Ring" }); }
+    enters(&mut t, 0, "Kroxa, Titan of Death's Hunger");
+    assert_eq!([1, 2, 3].map(|q| life(&t, q)), [37, 40, 40], "{}", log(&t));
+    let mut t = start();
+    on(&mut t, 3, "Rest in Peace");
+    stock(&mut t, 0, &["Sol Ring"; 9]);
+    cast(&mut t, 0, "Occult Epiphany", 2);
+    assert_eq!(there(&t, 0, "Spirit 1/1"), 1, "{}", log(&t));
+}
+#[test]
+fn ruxa_and_a_face_down_card() {
+    let mut t = start();
+    on(&mut t, 0, "Ruxa, Patient Professor");
+    let m = on(&mut t, 0, "Manifest 2/2");
+    assert_eq!(pt(&t, m), (3, 3));
+}
+#[test]
+fn a_kicker_is_bent_from_the_command_zone_too() {
+    // (Katara, Seeking Revenge would be cast so; here the spell itself, with its price raised)
+    let mut t = start();
+    lands(&mut t, 0, "Island", 2);
+    let of: Vec<u32> = (0..5).map(|_| on(&mut t, 0, "Skullclamp")).collect();
+    let c = id(&t, "Benevolent River Spirit");
+    t.0.pl[0].exile.push(Playable { card: c, until: 99, burn: 0, free: false, owner: 0, any: false, by: 0 });
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    assert!(t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+    t.0.act(0, Action::Cast(From::Exile(0), 0));
+    t.0.settle();
+    assert!(there(&t, 0, "Benevolent River Spirit") == 1 && of.iter().all(|&x| perm(&t, x).tapped), "{}", log(&t));
+}

@@ -406,13 +406,16 @@ impl Game {
                     }
                     let w = self.weights(q);
                     // (what q wants to stay comes first, or what q wants gone)
-                    let worth = |g: &Game, id: u32| { let i = g.idx(id).unwrap(); let s = g.side(i); (if s == q { g.keeps_worth(i) } else { g.perm_value(i) * (-w[s as usize] - 0.05) }) * if *keep { 1.0 } else { -1.0 } };
+                    // --- named7 (whose counters are doubled: who has most of them)
+                    let twice = fx.iter().any(|x| matches!(x, Fx::ForAll { fx, .. } if fx.iter().any(|y| matches!(y, Fx::DoubleCounters { .. }))));
+                    let worth = |g: &Game, id: u32| { let i = g.idx(id).unwrap(); let s = g.side(i); if twice { return if s == q { g.bf[i].counters as f32 } else { -1.0 } } (if s == q { g.keeps_worth(i) } else { g.perm_value(i) * (-w[s as usize] - 0.05) }) * if *keep { 1.0 } else { -1.0 } };
                     let hint = |g: &Game| {
                         let mut v: Vec<(f32, u32)> = ok(g).into_iter().map(|id| (worth(g, id), id)).collect();
                         v.sort_by(|a, b| b.0.total_cmp(&a.0));
                         v.into_iter().enumerate().filter(|(k, x)| *k < n && (*k < least || x.0 > 0.0)).map(|x| x.1.1).collect::<Vec<_>>()
                     };
-                    let title = if *keep { "Choose which # to keep" } else { "Choose which #?" };
+                    // (who is chosen may also be the one that gains by it)
+                    let title = if *keep && format!("{fx:?}").contains("picked: Some(false)") { "Choose which # to keep" } else { "Choose which #?" };
                     let of = self.choose_perms(q, title, Some(c.src.card), |g| ok(g), least, n, hint);
                     for &id in &of { if let Some(i) = self.idx(id) { say!(self, "    {} chooses {}", self.name(q), self.def(self.bf[i].card).name) } }
                     self.picked.extend(of);
