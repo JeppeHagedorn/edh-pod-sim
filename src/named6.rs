@@ -73,7 +73,7 @@ impl Game {
         self.refresh();
     }
     /// The upkeeps that follow a combat.
-    pub(super) fn later_upkeeps(&mut self) {
+    pub(crate) fn later_upkeeps(&mut self) {
         let (p, n) = std::mem::take(&mut self.named.six.upkeeps);
         for _ in 0..n.min(if self.depth > 0 { 1 } else { 12 }) {
             if self.over || !self.pl[p as usize].alive { return }
@@ -156,9 +156,21 @@ impl Game {
         if !self.any.named { return None }
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.lend_cycle.as_ref().filter(|(f, _)| self.fits(f, &self.card_view(card, p), p, m.id)).map(|x| x.1)).min_by_key(|k| k.mv())
     }
-    /// The name chosen for something keeps the abilities of this permanent from being activated (`mana`: a mana ability).
-    pub(super) fn needled(&self, m: &Perm, mana: bool) -> bool {
-        !self.named.six.names.is_empty() && self.named.six.names.iter().any(|&(id, k)| self.def(k).called() == self.def(m.card).called() && self.idx(id).is_some_and(|i| !self.bf[i].blank && self.def(self.bf[i].card).r.needles.is_some_and(|all| all || !mana)))
+    /// The name chosen for something keeps the abilities of this card from being activated (`mana`: a mana ability).
+    pub(crate) fn needled(&self, card: CardId, mana: bool) -> bool {
+        !self.named.six.names.is_empty() && self.named.six.names.iter().any(|&(id, k)| self.def(k).called() == self.def(card).called() && self.idx(id).is_some_and(|i| !self.bf[i].blank && self.def(self.bf[i].card).r.needles.is_some_and(|all| all || !mana)))
+    }
+    /// The same for whatever uses an ability, wherever its card lies.
+    pub(super) fn nailed(&self, p: u8, a: Action) -> bool {
+        if self.named.six.names.is_empty() { return false }
+        let q = &self.pl[p as usize];
+        let of = match a {
+            Action::Ability(id, ..) | Action::Equip(id, _) | Action::Crew(id) => self.idx(id).map(|i| self.bf[i].card),
+            Action::Cycle(h) | Action::HandAbility(h, _) | Action::HandAbilityX(h, ..) => q.hand.get(h).copied(),
+            Action::GyAbility(g, _) => q.gy.get(g).copied(),
+            _ => None,
+        };
+        of.is_some_and(|k| self.needled(k, false))
     }
     /// As it enters a card name is chosen: among what can be seen, permanents and commanders.
     pub(super) fn name_a_card(&mut self, id: u32) {

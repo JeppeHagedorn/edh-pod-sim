@@ -1302,6 +1302,8 @@ impl Game {
         let m = &self.bf[i];
         // --- staples
         if self.any.staples && self.acts_banned(p) & m.types != 0 { return false }
+        // --- named6
+        if self.any.named && self.needled(m.card, false) { return false }
         // --- late (a Mount: as a sorcery, whatever forbids abilities of artifacts)
         if self.def(m.card).r.saddle { return m.ctrl == p && !m.blank && m.types & CREATURE != 0 && m.detained.is_none() && self.active == p && !self.aside && matches!(self.phase, Phase::Main1 | Phase::Main2) && self.stack.is_empty() && self.crew_plan(id).is_some() }
         m.ctrl == p && !m.blank && m.types & CREATURE == 0 && m.detained.is_none() && self.law & STONY == 0 && (self.active != p || !m.sick || m.kw & HASTE != 0) && self.crew_plan(id).is_some()

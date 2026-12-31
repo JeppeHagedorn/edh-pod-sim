@@ -147,7 +147,6 @@
   "Llanowar Elves": 1,
   "Elvish Mystic": 1,
   "Ponder": 1,
-  "Shock": 1,
   "Solemn Simulacrum": 1,
   "Wrath of God": 1,
   "Narset of the Ancient Way": 1,
@@ -194,6 +193,11 @@
   "Cryptolith Fragment": 1,
   "Thunderous Velocipede": 1,
   "Hall of Storm Giants": 1,
-  "Bring to Light": 1
+  "Bring to Light": 1,
+  "Sol Ring": 1,
+  "Arcane Signet": 1,
+  "Counterspell": 1,
+  "Lightning Bolt": 1,
+  "Opt": 1
  }
 }

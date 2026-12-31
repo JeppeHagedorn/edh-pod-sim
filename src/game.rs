@@ -2511,6 +2511,8 @@ impl Game {
                 continue;
             }
             if rod && m.types & ARTIFACT != 0 { continue }
+            // --- named6
+            if self.any.named && self.needled(m.card, true) { continue }
             let any = any.iter().any(|(id, f)| self.fits_at(f, i, p, *id));
             let grant = grants.iter().find(|(id, g)| self.fits_at(&g.0, i, p, *id)).map(|(_, g)| g.1);
             let lend = lends.iter().find(|(id, l)| self.fits_at(&l.f, i, p, *id)).map(|(_, l)| l.c);
@@ -3330,6 +3332,7 @@ impl Game {
             for i in 0..5 { cost.c[i] = cost.c[i].saturating_sub(d.cost.c[i]) }
             // --- named6 (hybrid mana, too)
             if d.cost.h.1 > 0 { cost.h.1 = cost.h.1.saturating_sub(d.cost.h.1) }
+            for (_, m) in d.r.spree.iter().enumerate().filter(|(k, m)| x >> k & 1 == 1 && m.cost.h.1 > 0) { cost.h = (m.cost.h.0, cost.h.1 + m.cost.h.1) }
         }
         // --- alena
         // --- kastral
@@ -3670,6 +3673,8 @@ impl Game {
         // --- named3
         if self.unwarded(i) { return None }
         let own = if self.bf[i].blank { None } else { self.def(self.bf[i].card).r.ward };
+        // --- named6 (until end of turn)
+        let own = own.or_else(|| self.bf[i].given.as_ref().filter(|_| self.any.named)?.iter().find_map(|x| self.def(x.0).r.ward));
         let q = self.bf[i].ctrl;
         self.bf.iter().filter(|m| (m.ctrl == q || m.attached == self.bf[i].id) && !m.blank).filter_map(|m| self.def(m.card).r.grant_ward.as_ref().map(|g| (m.id, g)))
             // --- staples
@@ -3878,7 +3883,7 @@ impl Game {
         if self.crown > 0 && v.commander { self.bf[i].counters += std::mem::take(&mut self.crown) }
         // --- names3
         if cast && self.any.named && def.types & CREATURE != 0 { let n = std::mem::take(&mut self.named.more.grown[ctrl as usize & 7]); if n > 0 { self.bf[i].counters += n } }
-        if def.types & CREATURE != 0 {
+        if def.types & CREATURE != 0 || /* --- named6 (Vehicles, too) */ self.any.named && def.r.crew.is_some() {
             for j in 0..i {
                 if self.bf[j].ctrl != ctrl { continue }
                 if let Some(w) = &self.def(self.bf[j].card).r.enter_with {
@@ -3887,6 +3892,8 @@ impl Game {
                         let mut c = self.ctx(ctrl, self.view(j));
                         c.used.push(id);
                         c.counting = true;
+                        // --- named6
+                        c.it = v;
                         self.bf[i].counters += self.num(&w.n, &c);
                     }
                 }
@@ -7060,6 +7067,8 @@ impl Game {
         }
     }
     pub fn legal(&self, p: u8, a: Action) -> bool {
+        // --- named6
+        if self.any.named && self.nailed(p, a) { return false }
         match a {
             Action::At(f, MUTATE, t) => self.can_mutate(p, f, t),
             Action::At(f, x, t) => self.can_aim(p, f, x, t),
@@ -7134,8 +7143,6 @@ impl Game {
                 let Some(i) = self.idx(id) else { return false };
                 let m = &self.bf[i];
                 let Some(a) = self.act_at(i, k) else { return false };
-                // --- named6
-                if self.any.named && self.needled(m, false) { return false }
                 // --- staples
                 if self.any.staples && self.acts_banned(p) & m.types != 0 { return false }
                 if m.types & CREATURE != 0 && self.totem() || self.law & STONY != 0 && m.types & ARTIFACT != 0 || m.types & ARTIFACT != 0 && self.rodded(p) || a.minus > 0 && -m.counters < a.minus { return false }

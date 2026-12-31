@@ -206,6 +206,7 @@ mod names2;
 mod names3;
 // --- names4
 mod names4;
+mod named6;
 mod battles;
 pub(crate) mod alone;
 mod repaired;
