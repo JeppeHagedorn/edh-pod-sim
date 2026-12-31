@@ -24,6 +24,7 @@ impl Game {
                 // --- named3
                 if *every {
                     let ids: Vec<u32> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id)).map(|i| self.bf[i].id).collect();
+                    self.flick_saves = None;
                     return self.flick(&ids, me, *under_you, *later, *plus);
                 }
                 // (Dualcaster Mage copying a flicker of itself never ends: a trial needn't see all of it)

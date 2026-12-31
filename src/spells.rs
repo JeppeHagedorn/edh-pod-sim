@@ -142,15 +142,25 @@ impl Game {
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: aim, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
         let countered = (self.any.notes || self.any.vren || self.any.staples || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
+        // --- names4 (Krark's coin is flipped before the spell resolves; what waited before goes on afterwards)
+        let coin = self.unspells(p).then(|| (std::mem::take(&mut self.queue), std::mem::take(&mut self.named.four.returned)));
         self.on_cast(v, p, 0, unpaid);
         // --- xyris and ivy
         let echo = if self.any.ivy { self.on_aim(p) } else { None };
-        if echo.is_some() { self.settle() }
+        if echo.is_some() || coin.is_some() { self.settle() }
+        let mut back = false;
+        if let Some((below, was)) = coin { back = std::mem::replace(&mut self.named.four.returned, was); if !self.over { self.queue.extend(below) } }
         self.on_cast_copies(p, card, x, before, 0);
         if let Some(e) = echo { self.echo(p, card, x, e) }
         self.stack.pop();
         if self.over { return }
         if countered { return self.free_countered(p, card, owner, after) }
+        // --- names4
+        if back {
+            say!(self, "    {} returns to its owner's hand", self.def(card).name);
+            if after != After::Nowhere { self.pl[owner as usize].hand.push(card) }
+            return;
+        }
         self.from_hand = from_hand;
         if let Some(t) = aim { return self.resolve_at(p, card, x, haste, owner, after, t) }
         self.resolve_to(p, card, x, haste, owner, after);
@@ -193,8 +203,10 @@ impl Game {
             say!(self, "    {} stays in exile (paradigm)", d.name);
             return self.pl[p as usize].paradigm.push(card);
         }
+        // --- names4
+        let again = d.r.rebound || d.types & INSTANT != 0 && self.any.named && self.has(p, |r| r.lend_rebound);
         let o = &mut self.pl[owner as usize];
-        if d.r.rebound && from_hand && after == After::Graveyard {
+        if again && from_hand && after == After::Graveyard {
             o.suspended.push((card, 1));
             return;
         }
@@ -428,7 +440,7 @@ impl Game {
         if self.is_human(self.active) {
             for (a, w) in self.human.as_mut().map(|h| std::mem::take(&mut h.walkers)).unwrap_or_default() {
                 let (Some(i), Some(k)) = (self.idx(a), self.idx(w)) else { continue };
-                if self.bf[i].attacking != Some(self.bf[k].ctrl) { continue }
+                if self.bf[i].attacking != Some(self.guard_of(&self.bf[k])) { continue }
                 // --- named
                 if self.def(self.bf[k].card).r.alone_at && !self.bf[k].blank && self.bf.iter().any(|m| m.at == w) { continue }
                 say!(self, "  {} attacked by {}", self.def(self.bf[k].card).name, self.def(self.bf[i].card).name);
@@ -438,10 +450,10 @@ impl Game {
         }
         if !self.bf.iter().any(|m| m.types & PLANESWALKER != 0) { return }
         let w = self.weights(self.active);
-        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active && m.court.shun != self.turn && !self.sheathed(m)).map(|m| m.id).collect();
+        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && self.guard_of(m) != self.active && m.court.shun != self.turn && !self.sheathed(m)).map(|m| m.id).collect();
         for id in walkers {
             let i = self.idx(id).unwrap();
-            let (q, need) = (self.bf[i].ctrl, self.bf[i].charge);
+            let (q, need) = (self.guard_of(&self.bf[i]), self.bf[i].charge);
             let mut att: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.attacking == Some(q) && m.at == 0 && m.p > 0).map(|m| (m.p, m.id)).collect();
             att.sort();
             let all: i32 = att.iter().map(|a| a.0).sum();
@@ -456,7 +468,7 @@ impl Game {
             let l = self.pl[q as usize].life;
             if go.is_empty() || all >= l { continue }
             let root = |l: i32| 3.0 * (l.max(0) as f32).sqrt();
-            let gain = w[q as usize] * self.perm_value(i) * (n.min(need) as f32 / need.max(1) as f32);
+            let gain = if is_battle(self.bf[i].types) { self.siege_gain(i, n) } else { w[q as usize] * self.perm_value(i) * (n.min(need) as f32 / need.max(1) as f32) };
             if gain <= w[q as usize] * (root(l) - root(l - n)) { continue }
             say!(self, "  {} attacked by {}", self.def(self.bf[i].card).name, go.iter().map(|a| self.def(self.bf[self.idx(a.1).unwrap()].card).name.as_str()).collect::<Vec<_>>().join(", "));
             for a in go { let k = self.idx(a.1).unwrap(); self.bf[k].at = id }

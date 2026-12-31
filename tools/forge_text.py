@@ -57,6 +57,8 @@ def flat(x):
 
 def numbers_in_entry(e, tokens):
     out = set()
+    # (a Siege: its defense isn't in the text)
+    if e.get("siege"): e = {k: v for k, v in e.items() if k != "charges"}
     for x in flat(e):
         if isinstance(x, bool): continue
         if isinstance(x, (int, float)): out.add(abs(int(x)))

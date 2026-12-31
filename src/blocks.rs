@@ -91,8 +91,8 @@ impl Game {
             && (!k.paired || me_id != 0 && at(me_id).is_some_and(|m| m.mate != 0 && (v.id == me_id || v.id == m.mate)))
             && (!k.grown || v.counters.max(0) + v.pairs > 0)
             && k.whence.is_none_or(|p| v.whence == Some(p))
-            // (a permanent only knows whether it was cast from hand)
-            && (!k.elsewhere || v.whence.is_some() || at(v.id).is_some_and(|m| !m.from_hand))
+            // (a permanent only knows whether it was cast from hand; a land that is played has `whence`)
+            && (!k.elsewhere || v.whence.is_some() || v.types & LAND == 0 && at(v.id).is_some_and(|m| !m.from_hand))
             && k.parity.is_none_or(|p| v.mv.rem_euclid(2) == p)
             && (!k.facedown || at(v.id).is_some_and(|m| m.turned && self.def(m.card).token))
             && (!k.strange || at(me_id).is_none_or(|_| v.colors & self.view(self.idx(me_id).unwrap()).colors == 0))
@@ -103,6 +103,9 @@ impl Game {
             // --- staples
             && (!k.hued || at(me_id).is_some_and(|m| m.chosen & v.colors != 0))
             && (!k.cheap || self.costs_little(v.card))
+            // --- names4
+            && k.two_hues.is_none_or(|w| w == (v.colors & 31).count_ones().eq(&2)) && (!k.two_faces || self.two_faced(v.card)) && (!k.transformed || at(me_id).is_some() && self.idx(v.id).is_some_and(|i| self.bf[i].turned && !self.def(self.bf[i].card).token))
+            && (!k.kindred || self.idx(me_id).is_some_and(|i| self.same_kind(v, &self.view(i))))
             // --- names3
             && (!k.borrowed || v.owner != v.ctrl)
             && (!k.akin || v.kw & CHANGELING != 0 && self.bf.iter().any(|m| m.ctrl == me && m.types & CREATURE != 0) || self.shares_kind(v, me))
@@ -155,6 +158,7 @@ impl Game {
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             // --- named
+            Num::HandPower(_) | Num::Pool(_) => self.names4_num(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
@@ -323,6 +327,8 @@ impl Game {
             // --- names3 (what it has besides as a copy, or was given)
             if m.id == self.bf[i].id { for k in m.also.into_iter().chain(m.gifts().iter().map(|g| g.0)) { out.extend(self.def(k).r.act.iter().map(|a| (k, a))) } }
             if m.id == self.bf[i].id && d.r.apes.is_some() { out.extend(self.aped(i)) }
+            // --- names4
+            if m.id == self.bf[i].id && d.r.sages { out.extend(self.sage_acts(i)) }
             if d.r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) {
                 for &(k, _) in m.kept.iter().filter(|k| self.def(k.0).types & CREATURE != 0) { out.extend(self.def(k).r.act.iter().filter(|a| a.zone == Zone::Battlefield && a.loyalty.is_none()).map(|a| (k, a))) }
             }

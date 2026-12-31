@@ -881,7 +881,7 @@ impl Game {
     }
     /// The name of the side as which a card returns when it dies.
     pub(super) fn other_side(&self, card: CardId) -> &'static str {
-        self.def(card).r.trig.iter().find_map(|t| match t.fx.first() { Some(Fx::Reborn { name }) => Some(name.as_str()), _ => None }).unwrap_or("land")
+        self.def(card).r.trig.iter().find_map(|t| match t.fx.first() { Some(Fx::Reborn { name } | Fx::Arise { name, .. }) => Some(name.as_str()), _ => None }).unwrap_or("land")
     }
     /// Coat of Arms: as many +1/+1 as there are others with a creature type in common, for each of them on the battlefield. Creatures that are alike in that are counted together.
     pub(super) fn coats(&mut self) {
@@ -2730,6 +2730,7 @@ pub const GLEANED: u32 = 1 << 27;
 pub const GLEANED_BY: u32 = GLEANED - 1;
 pub(super) const FIRE_BENT: u8 = 1;
 pub(super) const EARTH_BENT: u8 = 2;
+pub(super) const WATER_BENT: u8 = 4;
 
 /// What a permanent has to do with these rules.
 #[derive(Clone, Default)]
@@ -2803,6 +2804,8 @@ impl Game {
         } else if matches!(f, From::Gy(_)) { return None }
         let plain = self.spell_cost(p, card, f, 0);
         self.via.set(was);
+        // --- names4
+        if o.life && (self.pl[p as usize].life <= d.mv + if self.is_human(p) { 0 } else { 5 } || self.pl[p as usize].fixed.is_some()) { return None }
         let less = o.less.as_ref().map_or(0, |n| self.num(n, &self.ctx(p, v)));
         let k = match o.cost {
             // (what makes the spell cheaper or dearer counts for this cost, too)
@@ -3010,7 +3013,7 @@ impl Game {
             && !self.def(c).r.trig.iter().any(|t| matches!(t.on, Ev::EnterSelf | Ev::DieSelf | Ev::GraveSelf | Ev::CastSelf)))));
         // a Ninja in the command zone waits for the attack, and its mana with it, if somebody can't block an attacker
         if !instant && self.active == p && self.phase == Phase::Main1 {
-            let ninja = self.at_home(p).find(|x| self.def(x.1).r.home_ninja).and_then(|x| self.def(x.1).r.sneak.map(|_| (x.0, self.ninja_cost(p, x.1))));
+            let ninja = self.at_home(p).find(|x| self.def(x.1).r.home_ninja).and_then(|x| self.ninja_cost(p, x.0, x.1).map(|k| (x.0, k)));
             if let Some((f, k)) = ninja.filter(|x| self.can_pay(p, &x.1, None, 0)) {
                 let o = self.opps(p);
                 let open = self.bf.iter().any(|m| m.ctrl == p && self.can_attack(m) && o.iter().any(|&q| self.may_attack(m, q) && !self.bf.iter().any(|b| b.ctrl == q && self.may_block(b, m))));

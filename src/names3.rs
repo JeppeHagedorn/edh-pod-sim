@@ -149,14 +149,14 @@ impl Game {
     }
 
     /// Untapped artifacts and creatures of p's that make no mana: each may pay {1} of a ward that is paid by waterbending.
-    fn benders(&self, p: u8) -> Vec<u32> {
+    pub(super) fn benders(&self, p: u8) -> Vec<u32> {
         // (nor what makes mana because of something else, like a Paradise Mantle: the rest is paid with that)
         let mana: Vec<usize> = self.sources(p, None, 0).iter().map(|s| s.i).collect();
         let mut v: Vec<(i32, u32)> = self.bf.iter().enumerate().filter(|(i, m)| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && self.def(m.card).r.mana.is_empty() && !mana.contains(i)).map(|(_, m)| (m.p, m.id)).collect();
         v.sort();
         v.into_iter().map(|x| x.1).collect()
     }
-    fn bent(&self, by: u8, w: &Cost) -> Option<i32> { let n = self.benders(by).len() as i32; (0..=n.min(w.g as i32)).find(|&k| self.can_pay(by, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0)) }
+    pub(super) fn bent(&self, by: u8, w: &Cost) -> Option<i32> { let n = self.benders(by).len() as i32; (0..=n.min(w.g as i32)).find(|&k| self.can_pay(by, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0)) }
     pub(crate) fn ward_bends(&self, i: usize, by: u8, w: &Cost) -> bool { self.any.named && self.def(self.bf[i].card).r.ward_bend && self.bent(by, w).is_some() }
     /// What is left to pay of this ward once the others are tapped.
     pub(super) fn bend(&mut self, i: usize, by: u8, w: Cost) -> Cost {
@@ -188,12 +188,15 @@ impl Game {
             // --- named3
             _ if self.may_betray(e).is_some() => self.may_betray(e),
             BURIED => Some(self.pl[e.owner as usize].gy.contains(&e.card)),
-            _ => None,
+            // --- names4
+            _ => self.may_play4(p, e),
         }
     }
     /// The card at i in p's exile is cast: it leaves the graveyard that it lies in. Is it exiled afterwards?
     pub(super) fn out_of_grave(&mut self, p: u8, i: usize) -> bool {
         let e = &self.pl[p as usize].exile[i];
+        // --- names4
+        if e.by == names4::POACHED { return true }
         if e.by != BURIED { return false }
         let (card, o) = (e.card, e.owner as usize);
         if let Some(k) = self.pl[o].gy.iter().rposition(|&x| x == card) { self.pl[o].gy.remove(k); }

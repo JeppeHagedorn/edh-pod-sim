@@ -244,6 +244,8 @@ impl Game {
         mana + self.station_worth(i) + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token || d.face { 1.0 } else { d.engine + self.loyalty(i) + if self.any.watches { self.fed(i) } else { 0.0 } }
     }
     fn loyalty(&self, i: usize) -> f32 {
+        // --- names4
+        if is_battle(self.bf[i].types) { return self.siege_worth(&self.bf[i], self.bf[i].charge) }
         if self.bf[i].types & PLANESWALKER != 0 { 0.4 * self.bf[i].charge as f32 } else { 0.0 }
     }
     /// What a card in hand is worth.
@@ -396,6 +398,8 @@ impl Game {
         if q.topped && q.known_top { if let Some(&c) = q.library.last() { v += (0.2 * self.def(c).mv as f32).min(1.2) } }
         v += self.upcoming(p);
         if self.monarch == Some(p) { v += 4.0 }
+        // --- names4
+        if self.any.named { v += self.dungeon_value(p) }
         // --- satya
         if q.energy > 0 || !self.extra_turns.is_empty() { v += self.energy_value(p) + 10.0 * self.extra_turns.iter().filter(|&&x| x == p).count() as f32 }
         // --- wort
@@ -856,6 +860,8 @@ impl Game {
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
             if !self.unwanted(i, c.ctrl) || m.types & (CREATURE | PLANESWALKER) == 0 || c.used.contains(&m.id) || !self.targetable(i, c.ctrl) || m.tprot & c.src.colors != 0 { continue }
+            // --- names4 (a Siege says "any other target")
+            if m.id == c.src.id && is_battle(m.types) { continue }
             let ok = match to {
                 Sel::AnyTarget => true,
                 Sel::Target(f) => self.fits_at(f, i, c.ctrl, c.src.id),
@@ -1480,13 +1486,15 @@ impl Game {
                     Some(Fx::AddMix { .. } | Fx::AddFor { .. }) => full || self.phase != Phase::Combat && self.active == p,
                     // (what it costs is paid as the mana is needed: `ManaAb::wanes`)
                     _ if a.wither > 0 && self.def(m.card).r.mana.iter().any(|a| a.wanes) => full,
+                    // --- names4
+                    Some(Fx::Cube) => full || self.cube_helps(p, m.id),
                     Some(Fx::NextImprovise) => full || self.tinkers(p, m.id),
                     // --- named (in answer to something, `escape`)
                     _ if a.discard > 0 && Game::steps_out(a) => full,
                     // (a copy for this turn: while there is something to do with it)
                     Some(Fx::EchoGrave | Fx::EchoMine { .. }) => full || self.active == p && self.phase != Phase::Combat, _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
-                if (a.combat || a.before && !self.opens_way(p, i, a, instant)) && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery) { continue }
+                if (a.combat || a.before && !self.opens_way(p, i, a, instant)) && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery && !(a.loyalty.is_some() && self.any.named && self.has(p, |r| r.loyal_fast))) { continue }
                 // --- xyris and ivy
                 if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
@@ -1495,9 +1503,9 @@ impl Game {
                 // --- vren
                 if let Some(f) = &a.sac_many { xs = (1..=(self.many(p, f, m.id).len() as i32).min(if full { MOST } else { 8 })).collect() }
                 if a.discard_x { xs = (1..=q.hand.len() as i32).collect() }
-                if a.charge_x { xs = (1..=m.charge).collect() }
+                if a.charge_x { xs = counters_to_pay(1, m.charge) }
                 // --- tally
-                if a.loyalty_x { xs = (0..=m.charge).collect() }
+                if a.loyalty_x { xs = counters_to_pay(0, m.charge) }
                 if a.some_x { xs.retain(|&x| x > 0) }
                 if let Some(f) = a.sac_f.as_ref().filter(|f| matches!(f.n, Num::Lit(1)) && !a.cost.ex) {
                     // each different creature that could be sacrificed, up to six
@@ -1631,7 +1639,8 @@ impl Game {
         if !r.filler || self.pl[p as usize].library.is_empty() { return None }
         let mut g = self.probe();
         g.pl[p as usize].hand.remove(h);
-        g.pay(p, r.cycle.as_ref().unwrap(), None, 0);
+        let k = g.cycle_cost(p, self.pl[p as usize].hand[h], *r.cycle.as_ref().unwrap());
+        g.pay(p, &k, None, 0);
         Some(g)
     }
     /// What a trial of a play can't see: that it is better now, or after the attack.
@@ -2276,7 +2285,7 @@ impl Game {
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
         if v <= EPS || self.depth > 0 { return false }
         // --- staples (or an ability that makes mana without tapping: Vivi Ornitier)
-        let act = self.any.watches && matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddMix { .. } | Fx::AddFor { .. }))));
+        let act = self.any.watches && matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddMix { .. } | Fx::AddFor { .. } | Fx::Cube))));
         let Some((f, _)) = a.cast().or(act.then_some((From::Top, 0))) else { return false };
         if !act && !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
         let mut g = self.probe();
@@ -3426,3 +3435,21 @@ fn counts_attackers(fx: &[Fx]) -> bool {
 
 /// What a commander that finds an Aura for each one cast gains in a round.
 const AURAS: f32 = 18.0;
+
+// --- names4
+/// Each number of counters that an ability with X may take: all of them up to a hundred, beyond that ever larger steps, and the most (half a million loyalty, by a crowd of Doubling Seasons, was a trial for each).
+fn counters_to_pay(least: i32, most: i32) -> Vec<i32> {
+    let mut v: Vec<i32> = (least..=most.min(100)).collect();
+    let mut k = 200;
+    while k < most { v.push(k); k = k.saturating_mul(2) }
+    if most > 100 { v.push(most) }
+    v
+}
+#[cfg(test)]
+#[test]
+fn no_trial_for_each_of_a_million_counters() {
+    assert_eq!(counters_to_pay(0, 3), vec![0, 1, 2, 3]);
+    assert_eq!(counters_to_pay(1, 0), Vec::<i32>::new());
+    let v = counters_to_pay(1, i32::MAX);
+    assert!(v.len() < 140 && v[0] == 1 && *v.last().unwrap() == i32::MAX);
+}

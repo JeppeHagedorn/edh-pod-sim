@@ -441,6 +441,8 @@ impl Game {
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).hold && (self.legal(q, Action::Cast(From::Hand(k), 0)) || self.other_way(q, k))).filter_map(|k| {
             let d = self.def(h[k]);
+            // --- names4
+            if self.only_snatch && d.r.stutters { return None }
             if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((0, 98, k)) }
             if self.only_snatch && !d.r.banishes { return None }
             // --- staples
@@ -473,6 +475,8 @@ impl Game {
             self.rebuffed = self.def(k).r.rebuffs;
             // --- named3
             self.named.third.lapsed = self.def(k).r.lapses;
+            // --- names4
+            self.named.four.tucks = self.def(k).r.tucks;
             // --- vren
             self.delayed = self.def(k).r.delays;
             if self.def(k).r.or_hand && self.hand_for_it(p, k) { (self.countered_by, self.rebuffed, self.delayed) = (None, false, 0); return true }

@@ -96,6 +96,8 @@ impl Game {
         // --- staples (whatever countered it has resolved, this one hasn't)
         self.struck = false;
         let (by, exile) = self.countered_by.take().unwrap_or((p, false));
+        // --- names4
+        self.ungrown(p, card);
         // --- named
         if std::mem::take(&mut self.named.seized) { self.aims_anew(); self.resolve_to(by, card, 0, false, owner, after); return self.settle() }
         if self.any.named { self.foiled(by, p) }
@@ -108,7 +110,7 @@ impl Game {
         if after != After::Nowhere && !self.caught(card, owner) {
             if self.has(by, |r| r.steal_countered) { self.steal_spell(by, card, owner) }
             else if late > 0 && after != After::Exile { self.pl[owner as usize].suspended.push((card, late)) }
-            else if home && after != After::Exile { self.pl[owner as usize].hand.push(card) }
+            else if home && after != After::Exile { self.sent_back(owner, card) }
             else if lapsed && after != After::Exile { self.lapse(owner, card) }
             else if exile || after == After::Exile { self.pl[owner as usize].gone.push(card) } else { self.to_gy(owner, card) }
         }

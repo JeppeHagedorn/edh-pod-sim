@@ -1,0 +1,517 @@
+{
+ "name": "Cards by name, the fourth round",
+ "commander": "MacCready, Lamplight Mayor",
+ "tribe": "Warrior",
+ "identity": "WUBRG",
+ "cards": {
+  "Llanowar Elves": 1,
+  "Elvish Mystic": 1,
+  "Solemn Simulacrum": 1,
+  "Lightning Bolt": 1,
+  "Counterspell": 1,
+  "Murder": 1,
+  "Sol Ring": 1,
+  "Glorious Anthem": 1,
+  "Skullclamp": 1,
+  "Lightning Greaves": 1,
+  "Swords to Plowshares": 1,
+  "Command Tower": 1,
+  "Forest": 1,
+  "Island": 1,
+  "Swamp": 1,
+  "Mountain": 1,
+  "Plains": 1,
+  "Doubling Season": 1,
+  "Clone": 1,
+  "Wrath of God": 1,
+  "Serra Angel": 1,
+  "Lathliss, Dragon Queen": 1,
+  "Krenko, Mob Boss": 1,
+  "Gravecrawler": 1,
+  "Divination": 1,
+  "Dismember": 1,
+  "Rampant Growth": 1,
+  "Reassembling Skeleton": 1,
+  "Act of Treason": 1,
+  "Rancor": 1,
+  "Pacifism": 1,
+  "Vampire Nighthawk": 1,
+  "Grizzly Bears": 1,
+  "Scryb Sprites": 1,
+  "Panharmonicon": 1,
+  "Jace Beleren": 1,
+  "Liliana of the Dark Realms": 1,
+  "Unsummon": 1,
+  "Isamaru, Hound of Konda": 1,
+  "Demonic Tutor": 1,
+  "Smothering Tithe": 1,
+  "Surrak Dragonclaw": 1,
+  "Prowling Serpopard": 1,
+  "Darksteel Reactor": 1,
+  "Restoration Seminar": 1,
+  "Thryx, the Sudden Storm": 1,
+  "Garna, Bloodfist of Keld": 1,
+  "Andúril, Flame of the West": 1,
+  "Master of Cruelties": 1,
+  "Ninja Pizza": 1,
+  "Magus of the Moon": 1,
+  "K-9, Mark I": 1,
+  "Airbending Lesson": 1,
+  "Avishkar Raceway": 1,
+  "Victory Chimes": 1,
+  "Shadow of the Second Sun": 1,
+  "Conformer Shuriken": 1,
+  "Teferi, Hero of Dominaria": 1,
+  "Extinguisher Battleship": 1,
+  "Guild Artisan": 1,
+  "Pariah's Shield": 1,
+  "Papalymo Totolymo": 1,
+  "Clone Legion": 1,
+  "Charix, the Raging Isle": 1,
+  "Broodcaller Scourge": 1,
+  "Nylea, Keen-Eyed": 1,
+  "Rise and Shine": 1,
+  "Elanor Gardner": 1,
+  "Kor Haven": 1,
+  "Rabble Rousing": 1,
+  "Shadow in the Warp": 1,
+  "Moon-Circuit Hacker": 1,
+  "Rashmi, Eternities Crafter": 1,
+  "Metalworker": 1,
+  "Bureau Headmaster": 1,
+  "Avenger of the Fallen": 1,
+  "Calix, Guided by Fate": 1,
+  "Determined Iteration": 1,
+  "Preston, the Vanisher": 1,
+  "Astarion's Thirst": 1,
+  "Skullwinder": 1,
+  "My Precious": 1,
+  "Mjölnir, Storm Hammer": 1,
+  "Mjölnir, Hammer of Thor": 1,
+  "All-Out Assault": 1,
+  "Quest for Renewal": 1,
+  "Teferi, Temporal Pilgrim": 1,
+  "Sozin's Comet": 1,
+  "Chandra, Awakened Inferno": 1,
+  "Archpriest of Shadows": 1,
+  "Famished Worldsire": 1,
+  "Songbirds' Blessing": 1,
+  "Athreos, Shroud-Veiled": 1,
+  "Prismari, the Inspiration": 1,
+  "Quasiduplicate": 1,
+  "Stinging Study": 1,
+  "Lord of the Void": 1,
+  "Berserk": 1,
+  "The Masamune": 1,
+  "Blossoming Tortoise": 1,
+  "Shadowheart, Dark Justiciar": 1,
+  "Out of the Tombs": 1,
+  "Dihada, Binder of Wills": 1,
+  "River Kelpie": 1,
+  "Tempting Contract": 1,
+  "Ghostway": 1,
+  "Decadent Dragon": 1,
+  "Forgotten Creation": 1,
+  "Ignite the Future": 1,
+  "Nim Deathmantle": 1,
+  "Deadbridge Chant": 1,
+  "Hide on the Ceiling": 1,
+  "Clavileño, First of the Blessed": 1,
+  "Nibelheim Aflame": 1,
+  "Come Back Wrong": 1,
+  "Shadow of the Goblin": 1,
+  "Komainu Battle Armor": 1,
+  "Bloomvine Regent": 1,
+  "Curse of Verbosity": 1,
+  "Eye of Nidhogg": 1,
+  "Blitzball": 1,
+  "Killian, Ink Duelist": 1,
+  "Orzhov Advokist": 1,
+  "The Second Doctor": 1,
+  "Grievous Wound": 1,
+  "Screaming Nemesis": 1,
+  "Omnath, Locus of Mana": 1,
+  "Ozai, the Phoenix King": 1,
+  "Winter Orb": 1,
+  "Nils, Discipline Enforcer": 1,
+  "Feline Sovereign": 1,
+  "Lord of the Nazgûl": 1,
+  "Pippin, Guard of the Citadel": 1,
+  "Éowyn, Fearless Knight": 1,
+  "Brave the Elements": 1,
+  "Absolute Virtue": 1,
+  "Leyline of the Void": 1,
+  "Counterbalance": 1,
+  "Spellstutter Sprite": 1,
+  "Ertai Resurrected": 1,
+  "Matoya, Archon Elder": 1,
+  "Karumonix, the Rat King": 1,
+  "Vexing Puzzlebox": 1,
+  "Wall of Roots": 1,
+  "Titan's Presence": 1,
+  "Yuna, Grand Summoner": 1,
+  "Selective Obliteration": 1,
+  "Council's Judgment": 1,
+  "Prisoner's Dilemma": 1,
+  "Minds Aglow": 1,
+  "Atraxa, Grand Unifier": 1,
+  "Transmute Artifact": 1,
+  "Mnemonic Deluge": 1,
+  "Another Round": 1,
+  "Reckless Endeavor": 1,
+  "Sphinx's Tutelage": 1,
+  "Krark, the Thumbless": 1,
+  "Retether": 1,
+  "Haunting Voyage": 1,
+  "Yedora, Grave Gardener": 1,
+  "Florian, Voldaren Scion": 1,
+  "Bucknard's Everfull Purse": 1,
+  "Yes Man, Personal Securitron": 1,
+  "Angel of Serenity": 1,
+  "Pit of Offerings": 1,
+  "Kefka, Dancing Mad": 1,
+  "Edgar, Charmed Groom": 1,
+  "Ojer Pakpatiq, Deepest Epoch": 1,
+  "Sorin of House Markov": 1,
+  "Ral, Monsoon Mage": 1,
+  "Rona, Herald of Invasion": 1,
+  "Jin-Gitaxias": 1,
+  "Vorinclex": 1,
+  "Vohar, Vodalian Desecrator": 1,
+  "Rikku, Resourceful Guardian": 1,
+  "Interplanar Beacon": 1,
+  "Bumi, Unleashed": 1,
+  "Storm of Saruman": 1,
+  "Neyali, Suns' Vanguard": 1,
+  "Evendo Brushrazer": 1,
+  "Laughing Jasper Flint": 1,
+  "Demon of Fate's Design": 1,
+  "Dire Fleet Daredevil": 1,
+  "Court of Locthwain": 1,
+  "Maddening Hex": 1,
+  "Glorious Sunrise": 1,
+  "Fire Magic": 1,
+  "Final Act": 1,
+  "Take the Bait": 1,
+  "Fear of Sleep Paralysis": 1,
+  "Stensian Sanguinist": 1,
+  "Sunfrill Imitator": 1,
+  "Firion, Wild Rose Warrior": 1,
+  "Zirda, the Dawnwaker": 1,
+  "Satoru, the Infiltrator": 1,
+  "Folk Hero": 1,
+  "Leyline of Transformation": 1,
+  "Lux Artillery": 1,
+  "Secluded Starforge": 1,
+  "White Plume Adventurer": 1,
+  "Jeweled Amulet": 1,
+  "Court of Vantress": 1,
+  "Commit": 1,
+  "Cut Your Losses": 1,
+  "Waterbender Ascension": 1,
+  "Transmutation Font": 1,
+  "Doubling Cube": 1,
+  "Nicol Bolas, Dragon-God": 1,
+  "Hooded Hydra": 1,
+  "Eidolon of Countless Battles": 1,
+  "Nyxborn Hydra": 1,
+  "See Double": 1,
+  "Mardu Siegebreaker": 1,
+  "Slicer, Hired Muscle": 1,
+  "The Book of Exalted Deeds": 1,
+  "Champions of the Perfect": 1,
+  "Jegantha, the Wellspring": 1,
+  "Satoru Umezawa": 1,
+  "The Master, Multiplied": 1,
+  "Teferi, Temporal Archmage": 1,
+  "Aboleth Spawn": 1,
+  "Invasion of Ikoria": 1,
+  "Invasion of Zendikar": 1,
+  "Invasion of Fiora": 1,
+  "Invasion of Tarkir": 1,
+  "Invasion of Kaldheim": 1,
+  "Invasion of Amonkhet": 1,
+  "Invasion of Gobakhan": 1,
+  "Invasion of Tolvada": 1,
+  "Invasion of New Capenna": 1,
+  "Invasion of New Phyrexia": 1,
+  "Invasion of Arcavios": 1,
+  "Invasion of Alara": 1,
+  "Invasion of Ravnica": 1,
+  "Invasion of Vryn": 1,
+  "Invasion of Regatha": 1,
+  "Invasion of Kamigawa": 1,
+  "Invasion of Ulgrotha": 1,
+  "Invasion of Lorwyn": 1,
+  "Invasion of Muraganda": 1,
+  "Invasion of Pyrulea": 1,
+  "Invasion of Xerex": 1,
+  "Sefris of the Hidden Ways": 1,
+  "E. Honda, Sumo Champion": 1
+ },
+ "with": {
+  "oracle": {
+   "Murder": {
+    "cost": "{1}{B}{B}",
+    "type": "Instant",
+    "text": "Destroy target creature."
+   },
+   "Glorious Anthem": {
+    "cost": "{1}{W}{W}",
+    "type": "Enchantment",
+    "text": "Creatures you control get +1/+1."
+   },
+   "Forest": {
+    "cost": "",
+    "type": "",
+    "text": ""
+   },
+   "Island": {
+    "cost": "",
+    "type": "",
+    "text": ""
+   },
+   "Swamp": {
+    "cost": "",
+    "type": "",
+    "text": ""
+   },
+   "Mountain": {
+    "cost": "",
+    "type": "",
+    "text": ""
+   },
+   "Plains": {
+    "cost": "",
+    "type": "",
+    "text": ""
+   },
+   "Clone": {
+    "cost": "{3}{U}",
+    "type": "Creature — Shapeshifter",
+    "text": "You may have Clone enter as a copy of any creature on the battlefield.",
+    "power": "0",
+    "toughness": "0"
+   },
+   "Serra Angel": {
+    "cost": "{3}{W}{W}",
+    "type": "Creature — Angel",
+    "text": "Flying, vigilance",
+    "power": "4",
+    "toughness": "4"
+   },
+   "Divination": {
+    "cost": "{2}{U}",
+    "type": "Sorcery",
+    "text": "Draw two cards."
+   },
+   "Reassembling Skeleton": {
+    "cost": "{1}{B}",
+    "type": "Creature — Skeleton Warrior",
+    "text": "{1}{B}: Return Reassembling Skeleton from your graveyard to the battlefield tapped.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Act of Treason": {
+    "cost": "{2}{R}",
+    "type": "Sorcery",
+    "text": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. (It can attack and {T} this turn.)"
+   },
+   "Rancor": {
+    "cost": "{G}",
+    "type": "Enchantment — Aura",
+    "text": "Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen Rancor is put into a graveyard from the battlefield, return Rancor to its owner's hand."
+   },
+   "Pacifism": {
+    "cost": "{1}{W}",
+    "type": "Enchantment — Aura",
+    "text": "Enchant creature\nEnchanted creature can't attack or block."
+   },
+   "Vampire Nighthawk": {
+    "cost": "{1}{B}{B}",
+    "type": "Creature — Vampire Shaman",
+    "text": "Flying, deathtouch, lifelink",
+    "power": "2",
+    "toughness": "3"
+   },
+   "Grizzly Bears": {
+    "cost": "{1}{G}",
+    "type": "Creature — Bear",
+    "text": "",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Scryb Sprites": {
+    "cost": "{G}",
+    "type": "Creature — Faerie",
+    "text": "Flying",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Jace Beleren": {
+    "cost": "{1}{U}{U}",
+    "type": "Legendary Planeswalker — Jace",
+    "text": "[+2]: Each player draws a card.\n[-1]: Target player draws a card.\n[-10]: Target player mills twenty cards."
+   },
+   "Isamaru, Hound of Konda": {
+    "cost": "{W}",
+    "type": "Legendary Creature — Dog",
+    "text": "",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Demonic Tutor": {
+    "cost": "{1}{B}",
+    "type": "Sorcery",
+    "text": "Search your library for a card, put that card into your hand, then shuffle."
+   }
+  },
+  "tokens": {},
+  "cards": {
+   "Murder": {
+    "needs": "#creature foe >= 1",
+    "spell": [
+     {
+      "do": "remove",
+      "how": "destroy",
+      "to": "creature"
+     }
+    ]
+   },
+   "Glorious Anthem": {
+    "stat": [
+     {
+      "f": "creature you",
+      "p": 1,
+      "t": 1
+     }
+    ],
+    "value": 3.0
+   },
+   "Forest": {},
+   "Island": {},
+   "Swamp": {},
+   "Mountain": {},
+   "Plains": {},
+   "Clone": {
+    "besides": {},
+    "clone": "creature",
+    "value": 0
+   },
+   "Serra Angel": {},
+   "Divination": {
+    "spell": [
+     {
+      "do": "draw",
+      "n": 2
+     }
+    ],
+    "value": 1.0
+   },
+   "Reassembling Skeleton": {
+    "act": [
+     {
+      "cost": "{1}{B}",
+      "zone": "graveyard",
+      "do": [
+       {
+        "do": "rise"
+       }
+      ]
+     }
+    ]
+   },
+   "Act of Treason": {
+    "needs": "#creature foe >= 1",
+    "spell": [
+     {
+      "do": "borrow",
+      "f": "creature"
+     }
+    ]
+   },
+   "Rancor": {
+    "trig": [
+     {
+      "on": "grave_self",
+      "do": [
+       {
+        "do": "regrow_self"
+       }
+      ]
+     }
+    ],
+    "equip": {
+     "cost": "",
+     "aura": "creature",
+     "p": 2,
+     "kw": "trample"
+    }
+   },
+   "Pacifism": {
+    "equip": {
+     "cost": "",
+     "aura": "creature",
+     "kw": "cant_attack cant_block",
+     "harm": true
+    }
+   },
+   "Vampire Nighthawk": {},
+   "Grizzly Bears": {},
+   "Scryb Sprites": {},
+   "Jace Beleren": {
+    "act": [
+     {
+      "loyalty": 2,
+      "do": [
+       {
+        "do": "draw",
+        "who": "players"
+       }
+      ]
+     },
+     {
+      "loyalty": -1,
+      "do": [
+       {
+        "do": "target_player",
+        "fx": [
+         {
+          "do": "draw",
+          "who": "that_player"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "loyalty": -10,
+      "do": [
+       {
+        "do": "target_player",
+        "fx": [
+         {
+          "do": "mill",
+          "n": 20,
+          "who": "that_player"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "loyalty": 3,
+    "value": 6.0
+   },
+   "Isamaru, Hound of Konda": {},
+   "Demonic Tutor": {
+    "spell": [
+     {
+      "do": "tutor",
+      "f": "any"
+     }
+    ]
+   }
+  }
+ }
+}

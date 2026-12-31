@@ -155,9 +155,9 @@ impl Game {
         true
     }
     /// The nonbasic lands of p that stay tapped, as only one of them untaps.
-    pub(super) fn wintry(&mut self, p: u8) -> Vec<u32> {
+    pub(super) fn wintry(&mut self, p: u8, held: &[u32]) -> Vec<u32> {
         if !self.any.named || !self.bf.iter().any(|m| !m.blank && self.def(m.card).r.winter) { return vec![] }
-        let mut of: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0 && self.def(m.card).types & BASIC == 0).map(|m| { let r = &self.def(m.card).r; (-r.mana.iter().map(|a| 10 * a.n + a.c.len() as i32).max().unwrap_or(0), m.id) }).collect();
+        let mut of: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == p && m.tapped && !held.contains(&m.id) && m.types & LAND != 0 && self.def(m.card).types & BASIC == 0).map(|m| { let r = &self.def(m.card).r; (-r.mana.iter().map(|a| 10 * a.n + a.c.len() as i32).max().unwrap_or(0), m.id) }).collect();
         of.sort();
         if of.len() > 1 && self.is_human(p) {
             let ids: Vec<u32> = of.iter().map(|x| x.1).collect();
@@ -188,8 +188,7 @@ impl Game {
             if let Some(i) = self.idx(id) { self.bf[i].given.get_or_insert_default().push((name, true)); say!(self, "    {} is encoded on {}", self.def(card).name, self.def(self.bf[i].card).name) }
         }
     }
-    /// p has scried or surveiled.
-    pub(super) fn scried(&mut self, p: u8) { if self.any.named { let v = self.plain_view(self.deck(p).commander, p); self.emit(Ev::Scried, v, p) } }
+    /// p has proliferated.
     pub(super) fn bloomed(&mut self, p: u8) { if self.any.named { let v = self.plain_view(self.deck(p).commander, p); self.emit(Ev::Bloomed, v, p) } }
 
     /// The last part of `refresh` for these rules.
@@ -215,8 +214,8 @@ impl Game {
     pub(crate) fn flashes_by(&self, p: u8, card: CardId) -> bool {
         self.any.named && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash_if.as_ref().is_some_and(|(f, k)| self.fits(f, &self.card_view(card, p), p, 0) && self.cond(k, &self.ctx(p, self.view(self.idx(m.id).unwrap())))))
     }
-    pub(super) fn ninja_cost(&self, p: u8, card: CardId) -> Cost {
-        let k = self.def(card).r.sneak.unwrap_or_default();
+    /// What makes ninjutsu abilities cheaper (Silver-Fur Master).
+    pub(super) fn less_ninja(&self, p: u8, k: Cost) -> Cost {
         if !self.any.named { return k }
         let less: i32 = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.less_ninja).sum();
         Cost { g: (k.g as i32 - less).max(0) as u8, ..k }
@@ -258,7 +257,7 @@ impl Game {
     pub(super) fn plussed(&mut self, id: u32, plus: u8) {
         let Some(i) = self.idx(id) else { return };
         if plus & 1 != 0 && self.bf[i].types & CREATURE != 0 { self.bf[i].counters += if self.any.grows { self.grown(i, 1) } else { 1 } }
-        if plus & 2 != 0 && self.bf[i].types & PLANESWALKER != 0 { let p = self.bf[i].ctrl; self.put_kind(i, crate::db::Counted::of("loyalty"), 1, p); }
+        if plus & 2 != 0 && self.bf[i].types & PLANESWALKER != 0 && !is_battle(self.bf[i].types) { let p = self.bf[i].ctrl; self.put_kind(i, crate::db::Counted::of("loyalty"), 1, p); }
         self.refresh();
     }
     /// The counterspell said so: the card goes on top of its owner's library.
@@ -274,7 +273,7 @@ impl Game {
     /// The abilities of a permanent were countered by this creature: it has none as long as that one stays.
     pub(super) fn tied_down(&mut self, by: CardId, q: u8, it: u32) {
         let Some(id) = self.bf.iter().rev().find(|m| m.card == by && m.ctrl == q).map(|m| m.id) else { return };
-        let Some(i) = self.idx(it).filter(|&i| self.bf[i].types & (ARTIFACT | CREATURE | PLANESWALKER) != 0) else { return };
+        let Some(i) = self.idx(it).filter(|&i| self.bf[i].types & (ARTIFACT | CREATURE | PLANESWALKER) != 0 && !is_battle(self.bf[i].types)) else { return };
         say!(self, "    {} loses all abilities", self.def(self.bf[i].card).name);
         self.bf[i].shapes.push(blocks::Shape { stripped: true, lasting: true, tie: Some(id), ..Default::default() });
         self.refresh();
@@ -289,6 +288,8 @@ impl Game {
             self.emit(Ev::Upkeep, v, p);
             self.emit(Ev::AnyUpkeep, v, p);
             self.settle();
+            // --- names4 (the initiative)
+            if self.named.four.initiative == Some(p) { self.initiative_upkeep(p) }
             self.upkeep_costs(p);
             self.tick_suspended();
         }
@@ -570,7 +571,7 @@ impl Game {
             Fx::ExchangeLife => {
                 let Some(i) = self.idx(c.src.id) else { return };
                 let (t, l) = (self.bf[i].t, self.pl[me as usize].life);
-                if self.pl[me as usize].fixed.is_some() || self.pl[me as usize].aegis.is_some() || self.named.no_loss && t < l || t > l && self.any.burn && self.no_gain(me) { return }
+                if self.pl[me as usize].fixed.is_some() || self.pl[me as usize].aegis.is_some() || self.named.no_loss && t < l || t > l && (self.any.burn && self.no_gain(me) || self.never_heals(me)) { return }
                 say!(self, "    {} has {t} life now, the toughness of {} is {l}", self.name(me), self.def(self.bf[i].card).name);
                 if t < l { self.lose_life(me, l - t) } else { self.gain(me, t - l) }
                 if let Some(i) = self.idx(c.src.id) { let p = self.bf[i].base[0]; self.bf[i].shapes.push(blocks::Shape { pt: Some([p, l]), lasting: true, ..Default::default() }) }

@@ -58,11 +58,13 @@ impl Game {
         // --- blocks
         if self.any.limits && self.bf.iter().any(|a| a.attached == m.id && a.ctrl == q && !a.blank && self.def(a.card).r.vow) { return false }
         if (m.vowed | m.shy) >> q & 1 == 1 { return false }
+        // --- names4
+        if self.at_peace(m.ctrl, q) { return false }
         // --- names2
         if self.any.named && self.named.fought.contains(&(m.id, q)) { return false }
         // --- named3
         if self.any.named && m.kw & CANT_ATTACK != 0 && m.kw & DEFENDER != 0 && !self.grudges(m, Some(q)) { return false }
-        m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)
+        m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| self.guard_of(w) == q && w.types & PLANESWALKER != 0)
     }
     /// Silent Arbiter.
     pub fn one_fighter(&self) -> bool {
@@ -144,7 +146,7 @@ impl Game {
             let m = &self.bf[i];
             if m.kw & NOT_ITS_OWNER == 0 || m.at != 0 || m.attacking != Some(m.owner) { continue }
             let (p, q) = (m.p, m.owner);
-            let best = (0..self.bf.len()).filter(|&k| self.bf[k].ctrl == q && self.bf[k].types & PLANESWALKER != 0).max_by_key(|&k| (self.bf[k].charge <= p, self.bf[k].charge));
+            let best = (0..self.bf.len()).filter(|&k| self.guard_of(&self.bf[k]) == q && self.bf[k].types & PLANESWALKER != 0).max_by_key(|&k| (self.bf[k].charge <= p, self.bf[k].charge));
             if let Some(k) = best {
                 say!(self, "  {} attacked by {}", self.def(self.bf[k].card).name, self.def(self.bf[i].card).name);
                 self.bf[i].at = self.bf[k].id;
@@ -328,8 +330,22 @@ impl Game {
         if self.def(h).types & PERMANENT != 0 {
             self.back_of = Some(card);
             self.from_hand = matches!(f, From::Hand(_));
+            let new = self.next_id;
             after(self);
             self.back_of = None;
+            // --- names4 (a card with {X} that is cast face down: the permanent is like any other of the kind)
+            if let Some((name, _)) = self.def(card).r.morph.as_ref().filter(|_| self.def(card).cost.x > 0) {
+                if let Some(i) = self.bf.iter().position(|m| m.id >= new && m.card == h && m.orig == Some(card)) { self.bf[i].card = self.db.index[name]; self.refresh() }
+            }
+            // --- names4 (a bestowed card with {X}: from here on it is the card itself, attached or not)
+            if self.def(card).r.equip.as_ref().is_some_and(|q| q.bestow) {
+                if let Some(i) = self.bf.iter().position(|m| m.id >= new && m.card == h && m.orig == Some(card)) {
+                    (self.bf[i].card, self.bf[i].orig, self.bf[i].turned) = (card, None, false);
+                    let id = self.bf[i].id;
+                    self.bestow(id);
+                    self.refresh();
+                }
+            }
             return self.settle();
         }
         after(self);

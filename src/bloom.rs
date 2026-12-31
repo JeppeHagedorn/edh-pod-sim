@@ -96,10 +96,17 @@ impl Game {
         let Some(i) = self.idx(id) else { return };
         let (p, card) = (self.bf[i].ctrl, self.bf[i].card);
         let mut of = self.opps(p);
+        // --- names4 (a Siege; an Aura needs a target)
+        if is_battle(self.bf[i].types) {
+            let q = self.choose_player(p, "Which opponent protects it?", Some(card), &of, |g| g.pick_protector(p));
+            if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    {} protects it", self.name(q)); self.bf[i].mark = Some(q) }
+            return;
+        }
         // --- named3 (one that is good for the player)
         let haze = self.def(card).r.haze;
         if haze { of.insert(0, p) }
-        let weak = |g: &Game| { let c = g.ctx(p, g.card_view(card, p)); g.players(&Sel::WeakOpp, &c).first().copied() };
+        if self.def(card).text.starts_with("Enchant ") { of.retain(|&q| self.open_to(q, p)) }
+        let weak = |g: &Game| { let c = g.ctx(p, g.card_view(card, p)); let v = g.players(&Sel::WeakOpp, &c); v.iter().find(|q| of.contains(q)).or(of.first()).copied() };
         let q = self.choose_player(p, if haze { "Enchant which player?" } else { "Enchant which opponent?" }, Some(card), &of, |g| if haze { Some(p) } else { weak(g) });
         if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    chooses {}", self.name(q)); self.bf[i].mark = Some(q) }
     }

@@ -72,6 +72,8 @@ pub(crate) struct State {
     pub(super) more: names3::More,
     // --- named3
     pub(crate) third: named3::Third,
+    // --- names4
+    pub(super) four: names4::Four,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -106,6 +108,8 @@ impl Game {
         self.names2_turn(p);
         self.names3_turn();
         self.named3_turn();
+        // --- names4
+        self.names4_turn(p);
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -116,6 +120,8 @@ impl Game {
     pub(super) fn named_ends(&mut self, p: u8) {
         self.names2_ends(p);
         self.named3_ends(p);
+        // --- names4
+        self.names4_ends(p);
         let turn = self.turn;
         let (over, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.nabbed).into_iter().partition(|x| x.1 == p && x.2 < turn);
         self.named.nabbed = rest;
@@ -198,6 +204,8 @@ impl Game {
         // --- names2
         self.refresh_names2();
         self.refresh_names3();
+        // --- names4
+        self.refresh_names4();
     }
     /// What this costs somebody who may spend mana as though it were mana of any colour ({C} stays what it is).
     pub(super) fn dyed(&self, p: u8, cost: &Cost, spell: Option<&View>) -> Option<Cost> {

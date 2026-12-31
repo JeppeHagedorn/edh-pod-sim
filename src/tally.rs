@@ -25,7 +25,7 @@ impl Game {
     /// What the counters are called that `charge` counts on this permanent.
     fn own_kind(&self, m: &Perm) -> Counted {
         let d = self.def(m.card);
-        if m.types & PLANESWALKER != 0 { Counted("loyalty") } else if !d.r.chapters.is_empty() { Counted("lore") } else { d.kind.unwrap_or(Counted("charge")) }
+        if is_battle(m.types) { Counted("defense") } else if m.types & PLANESWALKER != 0 { Counted("loyalty") } else if !d.r.chapters.is_empty() { Counted("lore") } else { d.kind.unwrap_or(Counted("charge")) }
     }
     /// All counters on it, kind by kind.
     pub(crate) fn kinds_on(&self, m: &Perm) -> Vec<(Counted, i32)> {
@@ -70,7 +70,8 @@ impl Game {
             "finality" => self.bf[i].finality = true,
             "age" => self.bf[i].age += n,
             "cell" => self.bf[i].cells += n,
-            "loyalty" if self.bf[i].types & PLANESWALKER != 0 => self.bf[i].charge += n,
+            "defense" if is_battle(self.bf[i].types) => self.bf[i].charge += n,
+            "loyalty" if self.bf[i].types & PLANESWALKER != 0 && !is_battle(self.bf[i].types) => self.bf[i].charge += n,
             "lore" if !self.def(self.bf[i].card).r.chapters.is_empty() => {
                 let id = self.bf[i].id;
                 let from = self.bf[i].charge + 1;
@@ -405,11 +406,13 @@ impl Game {
         k
     }
     /// (mana) So much less do abilities of this permanent cost.
-    pub(super) fn thrift(&self, v: &View, mut k: Cost) -> Cost {
-        let Some(i) = self.idx(v.id) else { return k };
+    pub(super) fn thrift(&self, v: &View, mut k: Cost, mana: bool) -> Cost {
+        let at = self.idx(v.id);
         let (mut less, mut all) = (0, 0);
         for (m, t) in self.bf.iter().filter(|m| !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m, t))) {
-            if self.fits_at(&t.f, i, m.ctrl, m.id) { *if t.all { &mut all } else { &mut less } += self.num(&t.n, &self.ctx(m.ctrl, *v)) }
+            // --- names4 (`wide`: wherever the card is)
+            if t.wide && (mana || v.ctrl != m.ctrl) { continue }
+            if t.wide || at.is_some_and(|i| self.fits_at(&t.f, i, m.ctrl, m.id)) { *if t.all { &mut all } else { &mut less } += self.num(&t.n, &self.ctx(m.ctrl, *v)) }
         }
         // ("this effect can't reduce the mana in that cost to less than one mana")
         let rest = k.mv() - k.g as i32;
@@ -417,6 +420,10 @@ impl Game {
         k.g = (k.g as i32 - all).max(0) as u8;
         k
     }
+    // --- names4
+    /// Abilities of p's cost less, also those of cards in hand (Zirda).
+    pub(super) fn thrifty(&self, p: u8) -> bool { self.any.tally && self.has(p, |r| r.thrift.as_ref().is_some_and(|t| t.wide)) }
+    pub(crate) fn cycle_cost(&self, p: u8, card: CardId, k: Cost) -> Cost { if self.thrifty(p) { self.thrift(&self.card_view(card, p), k, false) } else { k } }
     /// (for the pilot) What it is worth that abilities cost less: by how many permanents have one with generic mana in its cost.
     pub(crate) fn thrift_value(&self, p: u8) -> f32 {
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m.id, t))).map(|(id, t)| {

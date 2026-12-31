@@ -56,6 +56,8 @@ impl Game {
         if v.types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl != v.ctrl && !m.blank && self.def(m.card).r.exile_theirs) { return Some(NOBODY) }
         // --- named
         if !v.token && self.any.named && self.devourer(self.bf[i].owner, v.ctrl).is_some() { return Some(VOID) }
+        // --- names4
+        if !v.token && self.leylined(self.bf[i].owner) { return Some(NOBODY) }
         (!v.token && self.voids(self.bf[i].owner)).then_some(VOID)
     }
     /// `exiled_instead` for a permanent that is on its way: a creature that goes the way of Head of the Hunt leaves a Wolf.
@@ -501,11 +503,12 @@ impl Game {
     /// Ninjutsu: an ability, so nothing that counters or forbids spells stops it.
     pub(super) fn ninja_legal(&self, p: u8, f: From, card: CardId) -> bool {
         // --- staples (commander ninjutsu)
-        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.can_pay(p, &self.ninja_cost(p, card), None, 0)
+        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.ninja_cost(p, f, card).is_some_and(|k| self.can_pay(p, &k, None, 0))
     }
     pub(super) fn ninja(&mut self, p: u8, f: From) {
         let card = self.from_card(p, f).unwrap();
-        self.pay(p, &self.ninja_cost(p, card), None, 0);
+        let cost = self.ninja_cost(p, f, card).unwrap();
+        self.pay(p, &cost, None, 0);
         let Some(i) = self.choose_perm(p, "Return which unblocked attacker to hand?", Some(card), false, |g| g.unblocked_of(p), |g| g.returnable(p)) else { return };
         if self.over { return }
         let (q, at) = (self.bf[i].attacking, self.bf[i].at);
@@ -517,12 +520,14 @@ impl Game {
         self.leave(i, How::Bounce);
         let id = self.enter(card, p, p, 0, true, false, q);
         if let Some(i) = self.idx(id) { self.bf[i].at = at; self.unblocked.push(id) }
+        // --- names4
+        if self.any.named { let v = self.plain_view(card, p); self.emit(Ev::Ninja, v, p) }
         self.settle();
     }
     /// The blocks with those attackers that came after them (ninjutsu): nobody blocks these.
     pub(super) fn with_ninjas(&self, blocks: &[(u32, u8, Vec<u32>)]) -> Vec<(u32, u8, Vec<u32>)> {
         let mut b = blocks.to_vec();
-        for m in self.bf.iter().filter(|m| self.unblocked.contains(&m.id) || m.ctrl == self.active && self.def(m.card).r.ninjutsu) {
+        for m in self.bf.iter().filter(|m| self.unblocked.contains(&m.id) || m.ctrl == self.active && (self.def(m.card).r.ninjutsu || self.any.named && self.bf.iter().any(|o| o.ctrl == m.ctrl && self.def(o.card).r.ninjas.is_some()))) {
             if let (Some(q), false) = (m.attacking, b.iter().any(|x| x.0 == m.id)) { if self.pl[q as usize].alive { b.push((m.id, q, vec![])) } }
         }
         b
@@ -545,9 +550,15 @@ impl Game {
         }
     }
     /// p's spells of this kind can't be countered (Benevolent Geist).
-    pub(super) fn kept_safe(&self, p: u8, card: CardId) -> bool {
+    pub(crate) fn kept_safe(&self, p: u8, card: CardId) -> bool {
         self.any.vren && self.def(card).types & CREATURE == 0 && self.has(p, |r| r.sure_noncreature)
-            || self.any.watches && self.has(p, |r| r.sure_f.as_ref().is_some_and(|f| self.fits(f, &self.card_view(card, p), p, 0)))
+            || self.any.watches && self.has(p, |r| r.sure_f.as_ref().is_some_and(|f| self.fits(f, &self.on_stack_view(card, p), p, 0)))
+    }
+    // --- names4
+    /// A spell with the mana value it has on the stack (X counts).
+    fn on_stack_view(&self, card: CardId, p: u8) -> View {
+        let v = self.card_view(card, p);
+        self.stack.last().filter(|s| s.card == card && s.ctrl == p).map_or(v, |s| View { mv: s.mv, ..v })
     }
     /// Perplex: does p discard their hand so that the spell on the stack isn't countered?
     pub(super) fn hand_for_it(&mut self, p: u8, by: CardId) -> bool {
@@ -906,7 +917,7 @@ impl Game {
                 let mut gone: Vec<u32> = vec![];
                 let mut empty: Vec<u8> = vec![];
                 for q in self.by_turn((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect()) {
-                    let ok = |g: &Game| { let mut v: Vec<u32> = (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && g.sacrificable(i)).map(|i| g.bf[i].id).collect();
+                    let ok = |g: &Game| { let mut v: Vec<u32> = (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && !is_battle(g.bf[i].types) && g.sacrificable(i)).map(|i| g.bf[i].id).collect();
                         v.sort_by(|&a, &b| { let v = |x: u32| { let i = g.idx(x).unwrap(); g.perm_value(i) + g.kin_loss(i) }; v(a).total_cmp(&v(b)) }); v };
                     let all = ok(self);
                     if all.is_empty() { empty.push(q); continue }

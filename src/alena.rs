@@ -105,14 +105,20 @@ impl Game {
         let home = std::mem::take(&mut self.rebuffed);
         // --- named3
         let lapsed = std::mem::take(&mut self.named.third.lapsed);
+        // --- names4
+        let was = std::mem::take(&mut self.named.four.returned);
         self.on_cast(v, p, 0, unpaid);
         self.settle();
+        let back = std::mem::replace(&mut self.named.four.returned, was);
         if !self.over && self.pl[p as usize].alive { self.on_cast_copies(p, card, x, before, 0) }
         let top = self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return true }
         if countered {
             let (q, exile) = by.unwrap_or((p, false));
-            if self.caught(card, p) {} else if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.pl[p as usize].hand.push(card) } else if lapsed { self.lapse(p, card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+            if self.caught(card, p) {} else if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.sent_back(p, card) } else if lapsed { self.lapse(p, card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+        } else if back {
+            say!(self, "    {} returns to its owner's hand", self.def(card).name);
+            self.pl[p as usize].hand.push(card);
         } else {
             self.force = top.and_then(|s| s.target);
             let aura = self.force.is_some() && self.def(card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
@@ -257,7 +263,7 @@ impl Game {
     /// Does the blocked attacker at i assign its damage as though it weren't blocked? `by`: its blockers that are still there.
     pub(super) fn goes_past(&mut self, i: usize, q: u8, by: &[usize]) -> bool {
         let p = self.bf[i].ctrl;
-        if !self.bf.iter().any(|m| m.ctrl == p && m.attacking.is_some() && !m.blank && self.def(m.card).r.ram) && self.bf[i].kw & PASSES == 0 { return false }
+        if !self.bf.iter().any(|m| m.ctrl == p && m.attacking.is_some() && !m.blank && self.def(m.card).r.ram) && self.bf[i].kw & PASSES == 0 && !self.rammed(i) { return false }
         let (n, kw) = (hits_for(&self.bf[i]).max(0), self.bf[i].kw);
         let title = if self.is_human(p) { format!("{} is blocked: assign its damage as though it weren't?", self.def(self.bf[i].card).name) } else { String::new() };
         let card = self.bf[i].card;

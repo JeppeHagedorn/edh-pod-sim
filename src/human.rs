@@ -244,6 +244,9 @@ pub struct PlayerSnap {
     pub partner: bool,
     pub energy: i32,
     pub exile: Vec<CardId>,
+    /// "initiative", and the room of the dungeon this player is in
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub quest: String,
     /// mana in the pool: white, blue, black, red, green, colourless
     pub pool: [i32; 6],
     /// the top card of the library, if everybody sees it, or its owner may look at it and is the one who watches
@@ -262,7 +265,7 @@ impl Game {
     pub fn snap(&self) -> Snap {
         Snap {
             turn: self.turn, active: self.active, monarch: self.monarch,
-            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
+            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { quest: self.quest_of(p as u8), pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             // (a noted card is shown by its name: everybody knows it)
             bf: self.bf.iter().map(|m| (m.id, self.face(m.noted.unwrap_or(m.card)), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
@@ -270,7 +273,7 @@ impl Game {
                 // (the type it has been given: a Coward, and no Goblin any more)
                 m.csub.map_or(String::new(), |k| self.db.sub_names(k & !self.def(m.card).subs).join(" ")),
                 // --- hermes (a commander that has become something else for good)
-                { let mut s = self.told_apart(m); if m.stays && m.orig.is_some() && self.is_commander(m) { s = if s.is_empty() { "commander".into() } else { format!("{s}, commander") } } s })).collect(),
+                { let mut s = self.told_apart(m); if m.stays && m.orig.is_some() && self.is_commander(m) { s = if s.is_empty() { "commander".into() } else { format!("{s}, commander") } } if let (true, Some(q)) = (is_battle(m.types), m.mark) { s = format!("protected by P{}", q + 1) } s })).collect(),
         }
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
@@ -1013,6 +1016,64 @@ impl Game {
             // --- named
             Fx::Rampage => "until your next turn opponents' creatures attack somebody else than you each combat".into(),
             Fx::Mirage { .. } => "become a copy of another permanent".into(),
+            // --- names4
+            Fx::Truce { .. } => "each player may strengthen a creature or draw, and then can't attack you for a while".into(),
+            Fx::KindShield { .. } => "it gains protection from a card type this turn".into(),
+            Fx::Shades { .. } => "it gains protection from the colours of the other one this turn".into(),
+            Fx::HueShield { .. } => "it gains protection from a color this turn".into(),
+            Fx::Stutter { .. } => "counter a spell".into(),
+            Fx::Obliterate => "exile everything that has a color its controller didn't choose alone".into(),
+            Fx::ExileByVote => "vote for a permanent to exile".into(),
+            Fx::Dilemma => "each opponent chooses silence or snitch".into(),
+            Fx::JoinForces => "each player may pay mana; everybody draws that many cards".into(),
+            Fx::OneOfEach { .. } => "take one card of each type from the top of your library".into(),
+            Fx::Transmute => "sacrifice an artifact and search for another".into(),
+            Fx::Deluge { .. } => "exile an instant or sorcery card from a graveyard and cast copies of it".into(),
+            Fx::TwoDice { .. } => "roll two dice: damage to each creature, and Treasures".into(),
+            Fx::Grind { .. } => "mill, again and again while the cards share a color".into(),
+            Fx::Unspell => "return that spell to its owner's hand".into(),
+            Fx::ReturnAuras => "return all Auras from your graveyard".into(),
+            Fx::Voyage { .. } => "return creatures of a type from your graveyard".into(),
+            Fx::Root { .. } => "return it face down as a Forest".into(),
+            Fx::Scion { .. } => "exile one of the top cards: you may play it this turn".into(),
+            Fx::PassRight => "the player to your right gains control of it".into(),
+            Fx::HandOverSelf => "an opponent gains control of it".into(),
+            Fx::Nemesis => "that much damage to any other target".into(),
+            Fx::Arise { .. } => "return it as its other face".into(),
+            Fx::CopyCommon => "copy that spell".into(),
+            Fx::FreeIt => "cast it for nothing".into(),
+            Fx::LandCombat => "another combat, for land creatures".into(),
+            Fx::Vanguard | Fx::Stray => "exile the top card of your library: it may be played in turns like this".into(),
+            Fx::StealSpells { .. } => "exile the top cards of that library: you may cast the spells this turn".into(),
+            Fx::OpenTop { .. } => "exile the top cards of your library: some may be cast for nothing this turn".into(),
+            Fx::Poach { .. } => "exile a card from an opponent's graveyard: you may cast it this turn".into(),
+            Fx::CourtTop => "exile the top card of an opponent's library: you may play it".into(),
+            Fx::LoseCounters => "each opponent loses all counters".into(),
+            Fx::Blooded => "if it hits a player in this combat, this becomes prepared".into(),
+            Fx::CastCopyX { .. } => "cast a copy of its spell for that X".into(),
+            Fx::Mimic { .. } => "become a copy of it".into(),
+            Fx::Handy => "it equips for {2} less, until the next upkeep".into(),
+            Fx::Raid => "exile a card at random from each opponent's graveyard and cast these for nothing".into(),
+            Fx::Starforge => "tap any number of artifacts: a creature gets +1/+0 for each".into(),
+            Fx::CourtCopy { .. } => "copy an artifact or enchantment".into(),
+            Fx::Second => "put it into its owner's library, second from the top".into(),
+            Fx::Amulet => "pay one mana and keep its kind for later".into(),
+            Fx::Cube => "double your unspent mana".into(),
+            Fx::ExileToll => "each opponent exiles a card from hand or a permanent".into(),
+            Fx::SiegeCopies => "a copy of the exiled creature attacks each opponent".into(),
+            Fx::SiegeTake => "exile a creature of yours until this leaves".into(),
+            Fx::Slice { .. } => "that player has it this turn, or it transforms".into(),
+            Fx::AfterCombat => "it transforms at the end of combat".into(),
+            Fx::Initiative => "take the initiative".into(),
+            Fx::Venture { undercity: true } => "venture into Undercity".into(),
+            Fx::Venture { .. } => "venture into the dungeon".into(),
+            Fx::Runestone => "exile the top two cards of your library: you may play them".into(),
+            Fx::HandAway => "exile your hand and draw as many cards; you may play them until the end of your next turn".into(),
+            Fx::Impound => "exile a nonland card from that hand: its owner may cast it for {2} more".into(),
+            Fx::TwoOf { .. } => "exile cards until two fit: cast one for nothing, the other goes to hand".into(),
+            Fx::TapTuck => "tap creatures: a permanent of at most that mana value goes into its owner's library".into(),
+            Fx::Lair => "draw three cards; you may cast one of them for nothing".into(),
+            Fx::Throne => "the best creature of your top ten cards enters with three +1/+1 counters".into(),
             // --- names3
             Fx::NextGrown { .. } => "your next creature this turn enters with a +1/+1 counter more".into(),
             Fx::VeilMore => "use a loyalty ability of each of your planeswalkers once more this turn".into(),
@@ -1129,7 +1190,7 @@ impl Game {
         let mut of: Vec<Target> = if !any { vec![] } else {
             self.opps(c.ctrl).into_iter().filter(|&q| self.open_to(q, c.ctrl)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
         };
-        let ok = |g: &Game, i: usize| { let m = &g.bf[i]; m.types & (CREATURE | PLANESWALKER) != 0 && !c.used.contains(&m.id) && m.tprot & c.src.colors == 0 && (!matches!(to, Sel::Defending(_)) || m.ctrl == c.that) };
+        let ok = |g: &Game, i: usize| { let m = &g.bf[i]; m.types & (CREATURE | PLANESWALKER) != 0 && !(m.id == c.src.id && is_battle(m.types)) && !c.used.contains(&m.id) && m.tprot & c.src.colors == 0 && (!matches!(to, Sel::Defending(_)) || m.ctrl == c.that) };
         of.extend(match to {
             Sel::AnyTarget => (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && ok(self, i)).collect(),
             Sel::Target(f) | Sel::Defending(f) => self.all_targets(f, c, ok),
@@ -1534,7 +1595,7 @@ impl Game {
         for &q in &opps {
             if kind && by >> q & 1 == 1 { continue }
             if whole(q) { out.push(q as u32) }
-            if !kind { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0 && w.court.shun != self.turn && !self.sheathed(w)).map(|w| WALKER + w.id)) }
+            if !kind { out.extend(self.bf.iter().filter(|w| self.guard_of(w) == q && w.types & PLANESWALKER != 0 && w.court.shun != self.turn && !self.sheathed(w)).map(|w| WALKER + w.id)) }
         }
         out
     }
@@ -1557,7 +1618,7 @@ impl Game {
             x.aim_at_walkers();
             let to = |id: u32, q: u8| x.idx(id).map(|i| x.bf[i].at).filter(|&w| w != 0).map_or(q as u32, |w| WALKER + w);
             let hint = a.iter().map(|&(id, q)| (id, to(id, q))).map(|(id, t)| { let l = &mine.iter().find(|x| x.0 == id).unwrap().1; (id, if l.contains(&t) { t } else { l[0] }) }).collect();
-            let walkers: Vec<(u32, u8)> = g.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && opps.contains(&m.ctrl)).map(|m| (m.id, m.ctrl)).collect();
+            let walkers: Vec<(u32, u8)> = g.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && opps.contains(&g.guard_of(m))).map(|m| (m.id, g.guard_of(m))).collect();
             let all = opps.len() + walkers.len();
             let one = g.one_fighter();
             // (what attacks whatever is chosen, by `settled`: a creature that attacks only alone can take the place of the others that have to)
@@ -1583,7 +1644,7 @@ impl Game {
                 if !ok.contains(&t) { say!(self, "  {name} can't attack there"); continue }
                 if t < WALKER { out.push((id, t as u8)); continue }
                 let Some(w) = self.idx(t - WALKER) else { continue };
-                out.push((id, self.bf[w].ctrl));
+                out.push((id, self.guard_of(&self.bf[w])));
                 if let Some(h) = &mut self.human { h.walkers.push((id, t - WALKER)) }
             },
             Some(Move::Pass(u)) => { let t = self.turn; if let Some(h) = &mut self.human { h.skip = Some((u, t)) } }
@@ -1702,6 +1763,7 @@ fn filter_words(f: &Filter) -> String {
         if f.not_types & LAND != 0 { w.push("nonland".into()) }
         // --- sephiroth
         if f.kw & MODIFIED != 0 { w.push("modified".into()) }
+        if f.types & crate::db::BATTLE == crate::db::BATTLE { w.push("battle".into()); return w.join(" ") }
         let t: Vec<&str> = [(ARTIFACT, "artifact"), (CREATURE, "creature"), (ENCHANTMENT, "enchantment"), (LAND, "land"), (PLANESWALKER, "planeswalker")].into_iter().filter(|t| f.types & t.0 != 0).map(|t| t.1).collect();
         w.push(if t.is_empty() { "permanent".into() } else { t.join(" ") });
         if f.mv.1 < 1000 { w.push(format!("of mana value {} or less", f.mv.1)) } else if f.mv.0 > 0 { w.push(format!("of mana value {} or more", f.mv.0)) }
