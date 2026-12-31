@@ -2444,3 +2444,30 @@ fn an_additional_cost_is_bent() {
     lands(&mut t, 0, "Island", 5);
     assert!(!t.0.legal(0, Action::Cast(f, 0)), "five lands and the first Spirit are six of seven");
 }
+#[test]
+fn two_reckoners_come_to_an_end() {
+    let mut t = start();
+    let of = [on(&mut t, 0, "Scalelord Reckoner"), on(&mut t, 1, "Scalelord Reckoner")];
+    t.0.by_spell = true;
+    let i = at(&t, of[0]);
+    t.0.touch_now(i, 1);
+    t.0.settle();
+    assert!(of.iter().any(|&x| t.0.idx(x).is_none()), "{}", log(&t));
+}
+#[test]
+fn bending_leaves_a_creature_for_the_drum() {
+    let mut t = start();
+    let k = on(&mut t, 0, "Katara, Bending Prodigy");
+    on(&mut t, 0, "Springleaf Drum");
+    for _ in 0..3 { on(&mut t, 0, "Rat 1/1"); }
+    lands(&mut t, 0, "Island", 2);
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    // two lands, the Drum with a creature, and three creatures that help: six
+    let n = hand(&t, 0);
+    assert!(t.0.legal(0, Action::Ability(k, 0, 0)));
+    t.0.act(0, Action::Ability(k, 0, 0));
+    t.0.settle();
+    assert_eq!(hand(&t, 0), n + 1, "{}", log(&t));
+    assert!(!t.0.legal(0, Action::Ability(k, 0, 0)));
+}

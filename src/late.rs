@@ -10,6 +10,8 @@ pub(crate) struct State {
     pub(super) sneaks: Option<(u8, u32)>,
     /// the creature that the Auras being created now go onto (`Fx::Dress`)
     pub(super) dressing: Option<u32>,
+    /// --- named7: how many triggers for a target are waiting for others like that (two Scalelord Reckoners aim at each other)
+    nest: u8,
     /// permanents that have become a target this turn (`Rules::first_aim`) / tapped by an effect of a player's, before the triggers look
     pub(super) aimed: Vec<u32>,
     pub(super) tapped: Vec<(u32, u8)>,
@@ -171,7 +173,9 @@ impl Game {
     pub(super) fn touched(&mut self, i: usize, by: u8, n: i32) -> Option<usize> {
         let id = self.bf[i].id;
         let v = self.view(i);
-        if self.any.tells {
+        // (each of them has to pick a new target: six deep is as far as this goes)
+        if self.any.tells && self.late.nest < 6 {
+            self.late.nest += 1;
             let before = std::mem::take(&mut self.queue);
             self.emit_n(Ev::Touched, v, by, n);
             if !self.queue.is_empty() {
@@ -181,6 +185,7 @@ impl Game {
             }
             let after = std::mem::replace(&mut self.queue, before);
             self.queue.extend(after);
+            self.late.nest -= 1;
         }
         if self.any.late {
             let keeps = |g: &Game| g.bf.iter().any(|m| !m.blank && g.def(m.card).r.first_aim.as_ref().is_some_and(|f| g.fits(f, &v, m.ctrl, m.id)));

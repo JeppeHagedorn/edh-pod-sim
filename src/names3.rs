@@ -156,6 +156,11 @@ impl Game {
         let mana: Vec<usize> = self.sources(p, None, 0).iter().map(|s| s.i).collect();
         let mut v: Vec<(i32, u32)> = self.bf.iter().enumerate().filter(|(i, m)| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && self.def(m.card).r.mana.is_empty() && !mana.contains(i)).map(|(_, m)| (m.p, m.id)).collect();
         v.sort();
+        // --- named7 (the other token of a pair that makes mana, and a creature for each Springleaf Drum, stay for the rest)
+        let twos: Vec<u32> = self.pairs(p, None, 0).into_iter().map(|x| self.bf[x.1].id).collect();
+        v.retain(|x| !twos.contains(&x.1));
+        let mut drums = mana.iter().filter(|&&i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.taps_creature)).count();
+        while drums > 0 { let Some(k) = v.iter().rposition(|x| self.idx(x.1).is_some_and(|i| self.bf[i].types & CREATURE != 0)) else { break }; v.remove(k); drums -= 1 }
         v.into_iter().map(|x| x.1).collect()
     }
     pub(super) fn bent(&self, by: u8, w: &Cost) -> Option<i32> { let n = self.benders(by).len() as i32; (0..=n.min(w.g as i32)).find(|&k| self.can_pay(by, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0)) }
