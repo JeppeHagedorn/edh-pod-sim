@@ -1242,12 +1242,12 @@ fn boo_is_thrown() {
     let mut t = table(&["Minsc & Boo, Timeless Heroes"]);
     main1(&mut t, 0);
     let m = enters(&mut t, 0, "Minsc & Boo, Timeless Heroes");
-    assert_eq!(there(&t, 0, "Boo"), 1, "{}", log(&t));
+    assert_eq!(there(&t, 0, "Boo 1/1"), 1, "{}", log(&t));
     use_it(&mut t, m, 0);
-    let b = t.0.bf.iter().find(|m| m.card == id(&t, "Boo")).unwrap().id;
+    let b = t.0.bf.iter().find(|m| m.card == id(&t, "Boo 1/1")).unwrap().id;
     assert_eq!(pt(&t, b), (4, 4));
     use_it_again(&mut t, m, 1);
-    assert_eq!((there(&t, 0, "Boo"), hand(&t, 0)), (0, 4), "{}", log(&t));
+    assert_eq!((there(&t, 0, "Boo 1/1"), hand(&t, 0)), (0, 4), "{}", log(&t));
 }
 #[test]
 fn ramses_hunts_a_player_down() {
@@ -1663,7 +1663,7 @@ fn a_colony_scatters() {
     t.0.dmg_perm(i, 5, &v);
     t.0.state_based();
     t.0.settle();
-    assert_eq!(there(&t, 0, "Rat 1/1 cant_block"), 5, "{}", log(&t));
+    assert_eq!(there(&t, 0, "Skitter's Rat 1/1"), 5, "{}", log(&t));
 }
 #[test]
 fn twilight_finds_one_of_each() {
