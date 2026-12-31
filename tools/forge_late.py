@@ -557,6 +557,13 @@ class Late:
 
     # ---- effects
     # words of filters (src/late.rs, `Late`): wherever a card is / for permanents only
+    def wants(self, p, t, low, fx):
+        """A card of one's own in exile."""
+        m = fx[0] if fx else {}
+        while m.get("do") == "track": m = m["fx"][0]
+        if m.get("do") == "move" and m.get("aim") and not m.get("may") and m["from"] == "exile" and m.get("whose", "you") == "you" and isinstance(m.get("n", 1), int) and (p.get("SP") or p.get("AB")) != "Charm":
+            return f"exile#{m.get('f', 'any')} >= {m.get('n', 1)}" + self.wants_more(p)
+        return super().wants(p, t, low, fx)
     ANY = {"withFlashback": "with_flashback", "AdventureCard": "adventure", "hasABasicLandType": "basic_type", "nonSnow": "nonsnow"}
     LIVE = {"IsSaddled": "saddled", "!attacking": "unattacking", "!blocking": "unblocking", "unblocked": "unblocked", "IsRenowned": "renowned", "IsMonstrous": "monstrous", "greatestPower": "mightiest",
             "EnchantedBy Aura.YouCtrl": "aura_yours", "EnchantedBy Aura.Other": "aura_other", "CrewedThisTurn": "crewed_src"}

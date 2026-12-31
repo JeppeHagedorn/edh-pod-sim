@@ -1066,8 +1066,11 @@ fn a_spacecraft_is_stationed() {
     let (s, c, g) = (t.put(0, "Lumen-Class Frigate"), t.put(0, "Craw Wurm"), t.put(0, "Grizzly Bears"));
     assert_eq!((t.at(s).types & CREATURE, t.pt(g)), (0, (2, 2)));
     let k = t.0.def(t.at(s).card).r.act.iter().position(|a| a.station).unwrap() as u8;
-    t.act(s, k, 0);
-    assert!(t.at(s).charge >= 2 && t.pt(g) == (3, 3));
+    // (not by itself, nor by what is tapped)
+    assert!(!t.0.legal(0, Action::Ability(s, k, s as i32)));
+    t.act(s, k, c as i32);
+    assert!(!t.0.legal(0, Action::Ability(s, k, c as i32)));
+    assert!(t.at(s).charge == 6 && t.at(c).tapped && t.pt(g) == (3, 3));
     let i = t.0.idx(s).unwrap();
     t.0.bf[i].charge = 12;
     t.0.refresh();
@@ -1102,7 +1105,7 @@ fn a_spree() {
 #[test]
 fn exploits() {
     let mut t = B::new();
-    let w = t.put(0, "Llanowar Elves");
+    let w = t.put(0, "Ornithopter");
     let n = t.cards();
     let v = t.enters(0, "Vulturous Aven");
     assert_eq!((t.there(w), t.there(v), t.cards() - n), (false, true, 2));

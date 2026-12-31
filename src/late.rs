@@ -96,6 +96,8 @@ impl Game {
                     // (the end of p's next turn: the living players from here to there)
                     Span2::NextTurn => { let n = self.pl.len() as u8; self.turn + if self.active == me { self.alive().len() as u32 } else { (1..n).map(|k| (self.active + k) % n).take_while(|&q| q != me).filter(|&q| self.pl[q as usize].alive).count() as u32 + 1 } }
                 };
+                // (first all out, then all in: cards of one name are alike)
+                let mut terms = vec![];
                 for v in self.moved.clone() {
                     let (card, o) = (v.real, v.owner);
                     if card == NO_CARD || !self.fits(f, &self.plain_view(card, o), me, c.src.id) { continue }
@@ -104,8 +106,9 @@ impl Game {
                     else if let Some(k) = self.pl[me as usize].exile.iter().rposition(|x| x.card == card && x.owner == o) { self.pl[me as usize].exile.remove(k); }
                     else { continue }
                     say!(self, "    {} may play {} from exile", self.name(me), self.def(card).name);
-                    self.pl[me as usize].exile.push(Playable { card, until: last, burn: 0, free: *free, owner: o, any: *any, by: 0 });
+                    terms.push(Playable { card, until: last, burn: 0, free: *free, owner: o, any: *any, by: 0 });
                 }
+                self.pl[me as usize].exile.extend(terms);
             }
             Fx::CastCipher { name } => {
                 self.prepaid = true;

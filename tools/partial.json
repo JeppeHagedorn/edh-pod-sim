@@ -48,7 +48,6 @@
   "Krovikan Plague": "hardly anything is left",
   "Kroxa, Titan of Death's Hunger": "played for the discards",
   "Kurbis, Harvest Celebrant": "the counters are for the missing ability",
-  "Labyrinth Raptor": "played for the sacrifices",
   "Leech Bonder": "played for moving counters, its own first",
   "Legate Lanius, Caesar's Ace": "played for the sacrifices",
   "Leyline of Combustion": "nothing of it but the opening hand works",
@@ -75,7 +74,6 @@
   "Stirring Bard": "played for the initiative",
   "Tannuk, Steadfast Second": "played for the warp he gives",
   "The Tarrasque": "played for the fight and the ward",
-  "Threats Around Every Corner": "without the first line nothing is face down",
   "Tide Shaper": "played for the Island",
   "Triumphant Adventurer": "played for the dungeon",
   "Uncivil Unrest": "the counters come from the missing line",
@@ -99,8 +97,7 @@
   "Raubahn, Bull of Ala Mhigo": "a part of its own protection is missing, not what it does",
   "Surrak Dragonclaw": "counterspells are rare enough",
   "The Fire Nation Drill": "an ability against hexproof, hardly ever needed",
-  "Thrun, Breaker of Silence": "a part of its own protection is missing, not what it does",
-  "Zurgo Helmsmasher": "his counters are the least of it"
+  "Thrun, Breaker of Silence": "a part of its own protection is missing, not what it does"
  },
  "read": [
   "A Little Chat",
@@ -699,7 +696,6 @@
   "Wren's Run Hydra",
   "Wurmcalling",
   "Zagras, Thief of Heartbeats",
-  "Zefram Cochrane, Warp Pioneer",
-  "Zurgo Helmsmasher"
+  "Zefram Cochrane, Warp Pioneer"
  ]
 }
