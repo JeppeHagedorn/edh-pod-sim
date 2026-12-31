@@ -120,3 +120,14 @@ def worth(e, types):
     if v <= 0.5: return None
     v = round(min(max(v, LEAST), MOST), 1)
     return v if v > usual(e) + 0.2 or usual(e) <= 2.0 else None
+
+
+def prize(e):
+    """What wearing it is worth to the pilot, for Equipment that gives its bearer an ability and nothing else (`equip.prize`): without it nothing is ever equipped with that."""
+    q = e.get("equip", {})
+    if not q or "aura" in q or {"p", "t", "kw", "base", "harm", "reconfigure"} & set(q) or "stat" in e: return None
+    trig = [t for t in e.get("trig", []) if "bearer" in str(t.get("f", "")) or "bearer" in str(t["do"])]
+    # (Worldslayer: whoever wears it loses everything as well)
+    if any(x.get("do") == "remove" and str(x.get("to", "")).startswith("each") for t in trig for x in t["do"]): return None
+    v = sum(ROUNDS * often(t) * max(gain(t["do"]), 0.4) for t in trig) + lent({"lend": e.get("lend", [])}) + 2.0 * ("lend_any" in e)
+    return round(min(max(v, 1.0), 3.0), 1) if v > 0 else None

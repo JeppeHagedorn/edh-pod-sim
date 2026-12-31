@@ -13,8 +13,8 @@ def refused():
 
 
 def print_of(*x):
-    """A short fingerprint: what has been settled about a card holds as long as this stays the same. (`foe` is what a pilot waits for, not a rule of the card.)"""
-    return hashlib.sha1("\0".join(re.sub(r" foe\b", "", json.dumps(y, sort_keys=True, ensure_ascii=False)) for y in x).encode()).hexdigest()[:8]
+    """A short fingerprint: what has been settled about a card holds as long as this stays the same. (`foe` is what a pilot waits for and `prize` what it is worth to it, no rules of the card.)"""
+    return hashlib.sha1("\0".join(re.sub(r' foe\b|, "prize": [\d.]+|"prize": [\d.]+, ', "", json.dumps(y, sort_keys=True, ensure_ascii=False)) for y in x).encode()).hexdigest()[:8]
 
 
 def names(forge):

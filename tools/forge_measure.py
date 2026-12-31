@@ -15,7 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from from_forge import Forge, Refuse, ROOT, by_hand, deck_list, KEYWORDS   # noqa: E402
 from forge_lines import text_keywords   # noqa: E402
 
-HINTS = {"value", "play", "note", "later", "noted", "looped", "overrun", "trick", "needs", "wait", "before_end", "lurks", "big_x", "zero_x", "harm", "land_later", "mode_words", "voltron", "feeds",
+HINTS = {"value", "prize", "play", "note", "later", "noted", "looped", "overrun", "trick", "needs", "wait", "before_end", "lurks", "big_x", "zero_x", "harm", "land_later", "mode_words", "voltron", "feeds",
          "gorges", "short_library", "rests", "toll", "helps", "mine", "from_round", "brief", "combat", "or_attack", "answer", "think", "sorcery_", "untapped", "from"}
 held = lambda n: hashlib.sha1(n.encode()).hexdigest()[0] >= "8"
 CREATURES = {"artifact", "enchantment", "land"}

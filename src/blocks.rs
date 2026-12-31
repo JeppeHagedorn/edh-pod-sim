@@ -39,7 +39,11 @@ pub struct Shape {
     pub stripped: bool,
     pub sole: bool,
     pub only: bool,
+    /// (noted by `refresh`) since when it is so
+    pub at: Moment,
 }
+/// A point in time: the number of the permanent that entered last, and a count of what was noted since.
+pub type Moment = (u32, u32);
 /// A delayed triggered ability.
 #[derive(Clone)]
 pub(super) struct Later {
@@ -287,7 +291,7 @@ impl Game {
                 if l.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(giver, self.view(j)))) { continue }
                 for i in 0..self.bf.len() {
                     let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
-                    if own && id != it.id || !self.fits_at(&l.f, i, giver, self.bf[j].id) || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main | Ev::Main2) && ctrl != that { continue }
+                    if own && id != it.id || !self.fits_at(&l.f, i, giver, self.bf[j].id) || self.cut_off(i, self.bf[j].id) || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main | Ev::Main2) && ctrl != that { continue }
                     let src = View { card, ..self.view(i) };
                     for (k, t) in self.def(card).r.trig.iter().enumerate() {
                         if t.on != ev || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
@@ -378,7 +382,7 @@ impl Game {
                 if self.def(card).trig_mask & 1 << ev as u32 == 0 || l.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(giver, self.view(j)))) { continue }
                 for i in 0..self.bf.len() {
                     let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
-                    if ev == Ev::AttackWith && ctrl != that || !self.fits_at(&l.f, i, giver, self.bf[j].id) { continue }
+                    if ev == Ev::AttackWith && ctrl != that || !self.fits_at(&l.f, i, giver, self.bf[j].id) || self.cut_off(i, self.bf[j].id) { continue }
                     let src = View { card, ..self.view(i) };
                     for (k, t) in self.def(card).r.trig.iter().enumerate().filter(|(_, t)| t.on == ev) {
                         let Some(&it) = of.iter().find(|v| self.fits(&t.f, v, ctrl, id)) else { continue };
@@ -411,6 +415,18 @@ impl Game {
         self.at_home(p).map(|x| x.1).filter(|&c| c != v.card).filter_map(|c| Some((c, self.def(c).r.less.as_ref().filter(|_| self.def(c).r.less_home)?)))
             .filter(|(_, l)| self.fits(&l.f, v, p, HOME)).map(|(_, l)| self.num(&l.n, &self.ctx(p, *v))).sum()
     }
+    /// Two delayed triggers of the same player about the same dead creature (Avacyn and Liesa): the player orders them, and the battlefield is better than the hand.
+    fn back_first(&mut self, mut due: Vec<Later>) -> Vec<Later> {
+        if due.len() < 2 { return due }
+        let to = |l: &Later| match l.fx.first() { Some(Fx::Move { card: Some(Sel::It), to, .. }) if l.it.id != 0 => Some(matches!(to, Goal::Battlefield)), _ => None };
+        for a in 0..due.len() {
+            if to(&due[a]) != Some(false) { continue }
+            let Some(b) = (a + 1..due.len()).find(|&b| to(&due[b]) == Some(true) && due[b].ctrl == due[a].ctrl && due[b].it.id == due[a].it.id) else { continue };
+            let (p, card) = (due[a].ctrl, due[a].it.card);
+            if self.ask_by(p, "What happens first?", Some(card), 2, |_, k| crate::human::Pick::Text(["It returns to the battlefield", "It returns to its owner's hand"][k].into()), |_| 0) == 0 { due.swap(a, b) }
+        }
+        due
+    }
     /// Delayed triggers whose step has come.
     pub(super) fn ripen(&mut self, steps: &[Soon]) {
         if self.later.is_empty() { return }
@@ -418,6 +434,7 @@ impl Game {
         let now = |l: &Later| steps.contains(&l.at) && match l.at { Soon::End => true, Soon::MyEnd => l.ctrl == p, Soon::Upkeep => l.turn < turn, Soon::MyUpkeep => l.ctrl == p && l.turn < turn };
         let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.later).into_iter().partition(now);
         self.later = rest;
+        let due = self.back_first(due);
         for l in due {
             if self.over || !self.pl[l.ctrl as usize].alive { continue }
             say!(self, "    {}: what was to happen later", self.def(l.src.card).name);
@@ -667,10 +684,10 @@ impl Game {
                 self.slain = self.deaths - dead;
                 self.done = (0..4).map(|k| (is[k] - was[k]).abs()).max().unwrap_or(0);
             }
-            Fx::FlipOver { name } => {
+            Fx::FlipOver { name, owners } => {
                 let Some(i) = self.idx(c.src.id) else { return };
                 // (712.14a: of a merged permanent only the card that has another face comes back, the others stay in exile)
-                let turns = |c: CardId| crate::db::effects(&self.def(c).r).into_iter().flatten().any(|f| matches!(f, Fx::FlipOver { name: n } if n == name));
+                let turns = |c: CardId| crate::db::effects(&self.def(c).r).into_iter().flatten().any(|f| matches!(f, Fx::FlipOver { name: n, .. } if n == name));
                 let (card, owner) = (self.bf[i].cards().into_iter().find(|&c| turns(c)).unwrap_or(self.bf[i].real()), self.bf[i].owner);
                 let gone = self.def(card).token || self.bf[i].copy || self.bf[i].myriad || self.bf[i].unearthed;
                 let boss = self.is_commander(&self.bf[i]);
@@ -681,7 +698,7 @@ impl Game {
                 // (the back that returns with its front has none behind it)
                 let new = self.db.index[name];
                 if new != card { self.back_of = Some(card) }
-                self.enter(new, owner, me, 0, false, false, None);
+                self.enter(new, owner, if *owners { owner } else { me }, 0, false, false, None);
             }
             Fx::Foretell => {} // in `act`
             Fx::CastFreely { f, from, mv } => {

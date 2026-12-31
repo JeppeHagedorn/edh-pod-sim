@@ -945,10 +945,12 @@ fn gisela_melds() {
     assert_eq!(perm(&t, g).card, id(&t, "Gisela, the Broken Blade"));
     let b = on(&mut t, 0, "Bruna, the Fading Light");
     end(&mut t, 0);
-    assert!(t.0.idx(b).is_none() && pt(&t, g) == (9, 10), "{}", log(&t));
+    let brisela = id(&t, "Brisela, Voice of Nightmares");
+    let m = t.0.bf.iter().find(|m| m.card == brisela).unwrap_or_else(|| panic!("{}", log(&t))).id;
+    assert!(t.0.idx(b).is_none() && t.0.idx(g).is_none() && pt(&t, m) == (9, 10), "a new permanent: {}", log(&t));
     t.0.active = 1;
     assert!(!can(&mut t, 1, "Ponder", 0));
-    kill(&mut t, g);
+    kill(&mut t, m);
     assert_eq!((in_gy(&t, 0, "Gisela, the Broken Blade"), in_gy(&t, 0, "Bruna, the Fading Light")), (1, 1), "{}", log(&t));
 }
 #[test]

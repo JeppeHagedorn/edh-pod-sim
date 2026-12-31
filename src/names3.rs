@@ -86,7 +86,7 @@ impl Game {
                 for i in 0..self.bf.len() {
                     if self.bf[i].types & CREATURE == 0 || !self.fits_at(f, i, p, id) { continue }
                     let x = self.bf[i].id;
-                    let n = self.bf.iter().filter(|a| a.attached == x && a.types & ARTIFACT != 0).count() as i32;
+                    let n = self.bf.iter().filter(|a| a.attached == x && a.types & ARTIFACT != 0 && self.def(a.card).kind_of("Equipment")).count() as i32;
                     self.bf[i].p += 2 * n;
                 }
             }
@@ -148,7 +148,13 @@ impl Game {
     }
 
     /// Untapped artifacts and creatures of p's that make no mana: each may pay {1} of a ward that is paid by waterbending.
-    pub(super) fn benders(&self, p: u8) -> Vec<u32> { let mut v: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && self.def(m.card).r.mana.is_empty()).map(|m| (m.p, m.id)).collect(); v.sort(); v.into_iter().map(|x| x.1).collect() }
+    pub(super) fn benders(&self, p: u8) -> Vec<u32> {
+        // (nor what makes mana because of something else, like a Paradise Mantle: the rest is paid with that)
+        let mana: Vec<usize> = self.sources(p, None, 0).iter().map(|s| s.i).collect();
+        let mut v: Vec<(i32, u32)> = self.bf.iter().enumerate().filter(|(i, m)| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && self.def(m.card).r.mana.is_empty() && !mana.contains(i)).map(|(_, m)| (m.p, m.id)).collect();
+        v.sort();
+        v.into_iter().map(|x| x.1).collect()
+    }
     pub(super) fn bent(&self, by: u8, w: &Cost) -> Option<i32> { let n = self.benders(by).len() as i32; (0..=n.min(w.g as i32)).find(|&k| self.can_pay(by, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0)) }
     pub(crate) fn ward_bends(&self, i: usize, by: u8, w: &Cost) -> bool { self.any.named && self.def(self.bf[i].card).r.ward_bend && self.bent(by, w).is_some() }
     /// What is left to pay of this ward once the others are tapped.
@@ -208,6 +214,24 @@ impl Game {
         let Some(k) = self.pl[p as usize].gy.iter().rposition(|&x| x == card) else { return };
         let go = |g: &mut Game| { g.pl[p as usize].gy.remove(k); g.pay(p, &cost, None, 0); say!(g, "    {} has madness", g.def(card).name); g.cast_free(p, card, p, After::Graveyard, false, false) };
         if self.ask_each(p, &format!("Cast {} for its madness cost?", self.def(card).name), Some(card), 2, |_, k| yes_no(k), |g, k| if k == 0 { go(g) }) == 0 { go(self) }
+    }
+
+    /// The pilot: Equipment that gives its bearer an ability and nothing else, on the creature that makes most of it.
+    pub(crate) fn worn_prizes(&self, p: u8) -> f32 {
+        let mut v = 0.0;
+        for m in self.bf.iter().filter(|m| m.ctrl == p && m.attached != 0 && !m.blank) {
+            let (r, Some(j)) = (&self.def(m.card).r, self.idx(m.attached).filter(|&j| self.bf[j].ctrl == p)) else { continue };
+            let Some(e) = r.equip.as_ref().filter(|e| e.prize > 0.0) else { continue };
+            let b = &self.bf[j];
+            let hits = r.trig.iter().chain(r.lend.iter().zip(&self.def(m.card).loans).flat_map(|(_, &k)| &self.def(k).r.trig)).any(|t| matches!(t.on, Ev::Hit | Ev::HitSelf));
+            v += e.prize * if hits {
+                // (it has to come through)
+                if b.kw & CANT_ATTACK != 0 { 0.1 } else { (0.3 + 0.14 * b.p.clamp(0, 5) as f32) * if b.kw & (FLYING | UNBLOCKABLE | SHADOW | PRO_CREATURES | FEAR) != 0 { 1.0 } else { 0.65 } }
+            } else {
+                0.8 + 0.02 * self.creature_value(j).clamp(0.0, 10.0) + if r.twice.is_empty() || b.blank { 0.0 } else { 0.3 * self.def(b.card).r.trig.len().min(3) as f32 }
+            };
+        }
+        v
     }
 
     // ---- triggers
@@ -332,6 +356,7 @@ impl Game {
                 let Some(i) = self.idx(id) else { continue };
                 say!(self, "    {} loses all abilities and is a {}/{} {sub}", self.def(self.bf[i].card).name, pt[0], pt[1]);
                 let subs = self.db.sub_bit(sub);
+                (self.bf[i].tkw, self.bf[i].tsafe, self.bf[i].guise) = (0, 0, (0, 0));
                 self.bf[i].shapes.push(blocks::Shape { types: CREATURE, subs, pt: Some(*pt), colors: Some(mask_of(colors) & 31), lasting: true, stripped: true, sole: true, ..Default::default() });
             },
             Fx::StripAll { to } => for id in self.sel_perms(None, to, c) {
@@ -545,14 +570,17 @@ impl Game {
                 self.pl[me as usize].gone.extend(seen);
             }
             Fx::ManifestHands { n } => {
-                let mut to = vec![];
-                if !self.pl[me as usize].hand.is_empty() && self.choose_may(me, &format!("Manifest {n} cards from your hand?"), about, |_| true) { to.push(me) }
-                let of: Vec<u8> = self.open_players(me, false).into_iter().filter(|&q| !self.pl[q as usize].hand.is_empty()).collect();
-                let show = |_: &Game, k: usize| or_none(of.get(k).map(|&q| Pick::Player(q)));
-                // (it loses the choice of when, and you draw for it)
+                // (any two players; the pilot takes itself and the biggest threat, which loses the choice of when, and draws for it)
+                let of: Vec<u8> = self.open_players(me, true).into_iter().filter(|&q| !self.pl[q as usize].hand.is_empty()).collect();
                 let w = self.weights(me);
-                let k = self.ask_by(me, "Which opponent manifests two cards from hand, too?", about, of.len() + 1, show, |g| (0..of.len()).filter(|&k| g.pl[of[k] as usize].hand.len() >= *n as usize).max_by(|&a, &b| w[of[a] as usize].total_cmp(&w[of[b] as usize])).unwrap_or(of.len()));
-                if let Some(&q) = of.get(k) { to.push(q) }
+                let foe = of.iter().copied().filter(|&q| q != me && self.pl[q as usize].hand.len() >= *n as usize).max_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize]));
+                let want: Vec<u8> = of.iter().copied().filter(|&q| q == me).chain(foe).collect();
+                let mut to: Vec<u8> = vec![];
+                for k in 0..2 {
+                    let left: Vec<u8> = of.iter().copied().filter(|q| !to.contains(q)).collect();
+                    let k = self.ask_by(me, &format!("Which player manifests {n} cards from hand?"), about, left.len() + 1, |_, k| or_none(left.get(k).map(|&q| Pick::Player(q))), |_| want.get(k).and_then(|q| left.iter().position(|x| x == q)).unwrap_or(left.len()));
+                    match left.get(k) { Some(&q) => to.push(q), None => break }
+                }
                 let mut drawn = 0;
                 for q in to {
                     for _ in 0..*n {
@@ -599,6 +627,21 @@ impl Game {
                     if k == 5 { return -1 }
                     q.hand.iter().copied().chain(g.at_home(me).map(|x| x.1)).filter(|&h| only.is_none_or(|f| g.fits(f, &g.card_view(h, me), me, v0.id))).map(|h| (g.def(h).cost.c[k] as i32 - had).max(0)).sum::<i32>() * 10 - had
                 };
+                // (a person says how much of a colour at once: 21 mana aren't 21 questions)
+                if self.is_human(me) && n > 1 && !ab.same && left.len() > 1 {
+                    let (mut open, mut rest) = (left.clone(), n);
+                    while rest > 0 && !self.over {
+                        let k = if open.len() == 1 { 0 } else { self.ask_by(me, &format!("Add mana of which colour? ({rest} left)"), about, open.len(), |_, k| Pick::Text(COLOUR_NAMES.get(open[k]).copied().unwrap_or("Colourless").into()), |g| (0..open.len()).max_by_key(|&k| (need(g, open[k]), -(k as i32))).unwrap_or(0)) };
+                        let c = open.remove(k);
+                        let of: Vec<i32> = (1..=rest).rev().collect();
+                        let m = if open.is_empty() || rest == 1 { rest } else { of[self.choose_number(me, "How much of it?", about, &of, |_| 0)] };
+                        rest -= m;
+                        let t = &mut self.pl[me as usize].tied;
+                        match t.iter_mut().find(|t| t.0 as usize == c && std::ptr::eq(t.2, &**ab)) { Some(t) => t.1 += m, None => t.push((c as u8, m, ab)) }
+                    }
+                    say!(self, "    adds {n} mana that is only for some things");
+                    return;
+                }
                 let mut last = None;
                 for _ in 0..n.min(200) {
                     let k = match last.filter(|_| ab.same || left.len() == 1) { Some(k) => k, None => left[self.ask_by(me, "Add mana of which colour?", about, left.len(), |_, k| Pick::Text(COLOUR_NAMES.get(left[k]).copied().unwrap_or("Colourless").into()), |g| (0..left.len()).max_by_key(|&k| (need(g, left[k]), -(k as i32))).unwrap_or(0))] };
@@ -689,15 +732,16 @@ impl Game {
                 let Some(j) = self.bf.iter().position(|m| m.id != me_id && m.ctrl == me && m.owner == me && !m.copy && self.def(m.real()).name == *with) else { return };
                 let (other, new) = (self.bf[j].real(), self.db.index[name]);
                 say!(self, "    {} and {with} meld into {name}", self.def(self.bf[i].card).name);
-                self.leave(j, How::Exile);
-                if let Some(k) = self.pl[me as usize].gone.iter().rposition(|&k| k == other) { self.pl[me as usize].gone.remove(k); } else { return }
-                let Some(i) = self.idx(me_id) else { self.pl[me as usize].gone.push(other); return };
-                // (one new permanent: nothing that lay on her stays)
-                let old = self.bf[i].id;
-                for m in &mut self.bf { if m.attached == old { m.attached = 0 } }
-                (self.bf[i].counters, self.bf[i].tapped, self.bf[i].sick, self.bf[i].attacking) = (0, false, true, None);
-                self.turn_into(i, new);
-                self.named.more.melded.push((me_id, other, me));
+                let front = self.bf[i].real();
+                // (both leave, and one new permanent enters)
+                let bosses = [self.is_commander(&self.bf[i]), self.is_commander(&self.bf[j])];
+                self.leave_together(&[me_id, self.bf[j].id], How::Exile);
+                let out = |g: &mut Game, k: CardId, boss: bool| if boss { g.call_out(me, k) } else { let l = &mut g.pl[me as usize].gone; l.iter().rposition(|&x| x == k).map(|n| l.remove(n)).is_some() };
+                if !out(self, front, bosses[0]) { return }
+                if !out(self, other, bosses[1]) { self.pl[me as usize].gone.push(front); return }
+                self.back_of = Some(front);
+                let id = self.enter(new, me, me, 0, false, false, None);
+                self.named.more.melded.push((id, other, me));
                 self.refresh();
             }
             Fx::LikeCard { name } => {
