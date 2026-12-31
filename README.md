@@ -287,10 +287,10 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 "price": {"behold": "Elf"}, "ninjas": "{2}{U}{B}"            an Elf is exiled as a cost and kept; creature cards in hand have ninjutsu for this
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
-Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 85% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 12 of its cards are left to map, and the commander is ready in 109 of the 183 (34
-before). With the commander ready and at most ten cards left there are 54 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 64% work.
-Another 2.1% of the printed cards work but for a line (65.0% whole); counted by how much they are played 0.7% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, 87.9% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 86% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 12 of its cards are left to map, and the commander is ready in 114 of the 183 (34
+before). With the commander ready and at most ten cards left there are 60 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 65% work.
+Another 2.1% of the printed cards work but for a line (65.8% whole); counted by how much they are played 0.7% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, 87.9% of the cards in decks work (before the fourth round by name, battles and dungeons; not estimated again since; basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
 here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
